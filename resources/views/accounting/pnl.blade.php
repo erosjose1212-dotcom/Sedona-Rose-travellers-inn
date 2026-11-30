@@ -132,7 +132,7 @@
                     <div class="flex items-center justify-between p-2 bg-slate-50 border border-slate-200">
                         <div>
                             <div class="font-bold text-slate-900">Overtime & Stay Extension Surcharges</div>
-                            <div class="text-[10px] text-slate-500">Excess hours billed @ ₱130.00 / hour</div>
+                            <div class="text-[10px] text-slate-500">Excess hours billed at each stay’s recorded rate</div>
                         </div>
                         <span class="font-mono font-bold text-purple-800">₱{{ number_format($overtimeRev, 2) }}</span>
                     </div>

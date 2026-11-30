@@ -67,7 +67,7 @@
         <div class="hms-card">
             <h2 class="font-semibold text-slate-900">Default discounts for future guests</h2>
             <p class="mt-2 text-sm text-slate-600">These are fixed peso amounts. Senior Citizen and PWD share one schedule. Saving here applies to check-ins made after the change; guests already checked in keep their saved schedule.</p>
-            <p class="mt-2 text-sm text-slate-600">The existing promo rule uses the 3-hour discount. Discounts reduce the room charge only and are capped at that charge.</p>
+            <p class="mt-2 text-sm text-slate-600">All stay packages (3h, 4h, 6h, 12h, 24h, and Midnight Promo) can be configured individually below. Discounts reduce the room charge only and are capped at that charge.</p>
         </div>
         <div class="grid gap-4 lg:grid-cols-2">
             @foreach(['DC' => 'Sedona Card / DC', 'SENIOR' => 'Senior Citizen / PWD'] as $category => $categoryLabel)
@@ -78,10 +78,10 @@
                         <input name="discount_type" type="hidden" value="{{ $category }}">
                         <input name="room_tier" type="hidden" value="{{ $tier }}">
                         <h3 class="font-semibold text-slate-900">{{ $categoryLabel }} · {{ $tierLabel }}</h3>
-                        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                            @foreach(['3h' => '3 hours', '6h' => '6 hours', '12h' => '12 hours', '24h' => '24 hours'] as $duration => $durationLabel)
+                        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                            @foreach(['3h' => '3 hours', '4h' => '4 hours', '6h' => '6 hours', '12h' => '12 hours', '24h' => '24 hours', 'promo' => 'Promo'] as $duration => $durationLabel)
                                 <label class="min-w-0 text-xs font-semibold text-slate-600">{{ $durationLabel }} (₱)
-                                    <input name="amounts[{{ $duration }}]" type="number" step="0.01" min="0" max="500000" required value="{{ $isRetry ? old('amounts.'.$duration, $rates[$category][$tier][$duration]) : number_format($rates[$category][$tier][$duration], 2, '.', '') }}" class="form-control-hms mt-1">
+                                    <input name="amounts[{{ $duration }}]" type="number" step="0.01" min="0" max="500000" required value="{{ $isRetry ? old('amounts.'.$duration, $rates[$category][$tier][$duration] ?? 0) : number_format($rates[$category][$tier][$duration] ?? 0, 2, '.', '') }}" class="form-control-hms mt-1">
                                 </label>
                             @endforeach
                         </div>

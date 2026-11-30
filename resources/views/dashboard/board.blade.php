@@ -250,7 +250,7 @@
                     </div>
                 @elseif($room->status === 'occupied' && $folio)
                     <a href="{{ route('checkout.process', $folio->id) }}" class="bg-[#fdf1f1] rounded-xl border border-rose-300 p-3 flex flex-col justify-between min-h-[168px] hover:shadow-md hover:border-rose-400 transition"
-                       data-room-id="{{ $room->id }}" data-room-number="{{ $room->number }}" data-folio-id="{{ $folio->id }}" data-checkout-time="{{ $folio->expected_checkout_at->toIso8601String() }}" data-guest-name="{{ $folio->guest->name ?? 'Guest' }}" data-status="occupied" data-stay-mode="{{ $folio->isOpenTime() ? 'open' : 'fixed' }}" data-checkin-time="{{ $folio->checked_in_at->toIso8601String() }}" data-base-rate="{{ $folio->room_charge }}">
+                       data-room-id="{{ $room->id }}" data-room-number="{{ $room->number }}" data-folio-id="{{ $folio->id }}" data-checkout-time="{{ $folio->expected_checkout_at->toIso8601String() }}" data-guest-name="{{ $folio->guest->name ?? 'Guest' }}" data-status="occupied" data-stay-mode="{{ $folio->isOpenTime() ? 'open' : 'fixed' }}" data-checkin-time="{{ $folio->checked_in_at->toIso8601String() }}" data-base-rate="{{ $folio->room_charge }}" data-hour-rate="{{ $folio->extra_hour_rate ?? 130 }}">
                         <div class="flex items-start justify-between gap-1">
                             <div>
                                 <div class="font-mono font-black text-2xl text-slate-900 leading-none">{{ $room->number }}</div>

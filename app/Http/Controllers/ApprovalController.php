@@ -8,8 +8,10 @@ use App\Models\PaymentEntry;
 use App\Models\PosItem;
 use App\Models\Shift;
 use App\Models\StatementLine;
+use App\Models\User;
 use App\Services\ApprovalService;
 use App\Services\FinancialPostingService;
+use App\Services\ShiftCalendar;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -58,6 +60,8 @@ class ApprovalController extends Controller
         $paymentsQuery = PaymentEntry::where('kind', 'pos_sale')->when(! $request->user()->can('review-financial'), fn ($q) => $q->where('user_id', $request->user()->id));
 
         return view('accounting.approvals', [
+            'cashHandlers' => $request->user()->can('review-financial') ? User::permission('record_payments')->where('is_active', true)->whereNull('removed_at')->orderBy('name')->get(['id', 'name']) : collect(),
+            'cashHandlerPeriod' => ShiftCalendar::bounds(ShiftCalendar::date(), ShiftCalendar::shift()),
             'requests' => $query->paginate(20)->withQueryString(),
             'statusCounts' => $statusCounts,
             'statusFilter' => $statusFilter,

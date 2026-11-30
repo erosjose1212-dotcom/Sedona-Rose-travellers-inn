@@ -19,7 +19,7 @@
             <p class="text-xs text-slate-500">Authorized administrators and executives can adjust room stay duration prices and menu catalog rates.</p>
         </div>
         <div class="text-xs font-mono text-slate-600">
-            Overtime Rate: <strong class="text-[#421A2B]">&#8369;130.00 / hour</strong>
+            Overtime Rate: <strong class="text-[#421A2B]">&#8369;{{ number_format(config('sedona.extra_hour_rate', 130), 2) }} / hour</strong>
         </div>
     </div>
 

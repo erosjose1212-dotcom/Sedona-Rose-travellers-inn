@@ -87,13 +87,13 @@ class FinancialSummaryService
             })->latest()->get();
         $drawerExpenses = (float) $shiftExpenses->sum('amount');
         $openingFloat = (float) $shift->opening_float;
-        $cashMovements = (float) CashMovement::where('shift_id', $shift->id)->sum('amount');
+        $cashMovements = round((float) CashMovement::where('shift_id', $shift->id)->sum('amount'), 2);
         $expectedCash = round($openingFloat + $cashSales - $drawerExpenses + $cashMovements, 2);
         $depositReconciliation = $this->deposits->summarize($entries, $folios, $shift->opened_at, $shift->closed_at ?? now()->toImmutable()->addMicrosecond());
         $settledCashCollections = round($cashSales - $depositReconciliation['cashReceived'] + $depositReconciliation['cashApplied'] + $depositReconciliation['cashReleasedByRefund'], 2);
         $moneyCountCash = round($settledCashCollections - $drawerExpenses + $cashMovements, 2);
 
-        return $this->revenue($folios, $orders) + compact('shiftExpenses', 'openingFloat', 'cashSales', 'gcashSales', 'expectedCash', 'drawerExpenses', 'depositReconciliation', 'settledCashCollections', 'moneyCountCash');
+        return $this->revenue($folios, $orders) + compact('shiftExpenses', 'openingFloat', 'cashSales', 'gcashSales', 'expectedCash', 'drawerExpenses', 'depositReconciliation', 'settledCashCollections', 'moneyCountCash') + ['cashMovementsTotal' => $cashMovements];
     }
 
     /** @return array<string, mixed> */
@@ -133,7 +133,7 @@ class FinancialSummaryService
     private function revenue(Collection $folios, Collection $orders): array
     {
         $roomRevenue = (float) $folios->sum('room_charge');
-        $overtimeRevenue = (float) $folios->sum(fn (Folio $folio): float => ($folio->extra_hours + ($folio->overtime_hours ?? 0)) * 130);
+        $overtimeRevenue = (float) $folios->sum(fn (Folio $folio): float => ($folio->extra_hours + ($folio->overtime_hours ?? 0)) * (float) ($folio->extra_hour_rate ?? 130));
         $surchargesRevenue = round((float) $folios->sum('surcharge_total') - $overtimeRevenue, 2);
         $diningRevenue = (float) $folios->sum('pos_total') + (float) $orders->sum('total');
         $grossRevenue = (float) $folios->sum('gross_total') + (float) $orders->sum('total');

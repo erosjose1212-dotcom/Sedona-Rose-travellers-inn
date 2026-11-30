@@ -462,7 +462,7 @@ class CheckoutSecurityAndDepositLedgerTest extends TestCase
 
         // Formula: 5000 (float) + 1000 (cash) - 350 (expenses) = 5650.00
         $response->assertSee('₱5,650.00');
-        $response->assertSee('[Float + Cash Inflow - Cash Expenses]');
+        $response->assertSee('[Float + Cash Inflow - Expenses + Transfers]');
     }
 
     public function test_cashier_settles_using_admin_corrected_time_and_approved_room_rate(): void

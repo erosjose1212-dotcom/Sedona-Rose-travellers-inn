@@ -125,7 +125,7 @@ class BusinessDayService
             $allRecorded = $collections->sum(fn (PaymentEntry $entry): int => BillingService::cents($entry->cash_amount) + BillingService::cents($entry->gcash_amount));
             $recorded = $collections->filter(fn (PaymentEntry $entry): bool => $entry->posted_at->lessThan($at))->sum(fn (PaymentEntry $entry): int => BillingService::cents($entry->cash_amount) + BillingService::cents($entry->gcash_amount));
             $initialLegacy = max(0, BillingService::cents($folio->security_deposit) - $allRecorded);
-            $applied = $folio->checked_out_at && $folio->checked_out_at->lessThan($at) ? BillingService::cents(app(BillingService::class)->calculate($folio)['depositApplied']) : 0;
+            $applied = $folio->status === 'checked_out' && $folio->checked_out_at && $folio->checked_out_at->lessThan($at) ? BillingService::cents(app(BillingService::class)->calculate($folio)['depositApplied']) : 0;
             $refunds = $folio->paymentEntries()->where('kind', 'deposit_refund')->where('posted_at', '<', $at)->get();
             $refundTotal = $refunds->sum(fn (PaymentEntry $entry): int => -BillingService::cents($entry->cash_amount) - BillingService::cents($entry->gcash_amount));
             if ($folio->deposit_refunded_at && $folio->deposit_refunded_at->lessThan($at)) {

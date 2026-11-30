@@ -57,7 +57,7 @@
                     </div>
 
                     <div class="flex items-center justify-between p-2 bg-slate-50 border border-slate-200">
-                        <span class="font-semibold text-slate-700">Overtime & Excess Hour Surcharges (₱130/hr)</span>
+                        <span class="font-semibold text-slate-700">Overtime & Excess Hour Surcharges</span>
                         <span class="font-mono font-bold text-purple-800">₱{{ number_format($overtimeRevenueWeek, 2) }}</span>
                     </div>
 

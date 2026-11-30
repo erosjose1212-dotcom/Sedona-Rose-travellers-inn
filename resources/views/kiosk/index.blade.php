@@ -167,7 +167,7 @@
             <span class="text-slate-400">&bull;</span>
             <span class="text-slate-600">Full Day (24h): <strong class="text-emerald-700">₱2,100</strong></span>
             <span class="text-slate-400">&bull;</span>
-            <span class="text-slate-600">Excess Surcharge: <strong class="text-slate-700">₱130/hr</strong></span>
+            <span class="text-slate-600">Excess Surcharge: <strong class="text-slate-700">₱{{ number_format(config('sedona.extra_hour_rate', 130), 2) }}/hr</strong></span>
         </div>
 
         <div class="flex items-center gap-3 text-[11px] font-mono text-slate-500">

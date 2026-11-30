@@ -195,6 +195,7 @@ class DashboardController extends Controller
                 $myShiftCashCollections = $myShiftMoney['cashSales'];
             }
             $myShiftStart = $myPeriod['start']->setTimezone(config('app.timezone'));
+            $myShiftEnd = $myPeriod['end']->setTimezone(config('app.timezone'));
             if ($usesDrawer && $activeShift->opened_at->greaterThan($myShiftStart)) {
                 $myShiftStart = $activeShift->opened_at;
             }
@@ -202,6 +203,7 @@ class DashboardController extends Controller
 
             $myCheckIns = Folio::where('user_id', $myId)
                 ->where('checked_in_at', '>=', $myShiftStart)
+                ->where('checked_in_at', '<', $myShiftEnd)
                 ->count();
 
             $myFolioRevenue = (float) Folio::where(function ($query) use ($myId): void {
@@ -210,20 +212,28 @@ class DashboardController extends Controller
                 });
             })
                 ->where('status', 'checked_out')->where('force_checkout', false)
-                ->whereBetween('checked_out_at', [$myShiftStart, now()])
+                ->where('checked_out_at', '>=', $myShiftStart)
+                ->where('checked_out_at', '<', $myShiftEnd)
+                ->where('checked_out_at', '<=', now())
                 ->get()->sum(fn (Folio $folio): float => (float) $folio->gross_total - (float) $folio->discount_amount);
 
             $myPosRevenue = (float) Order::where('user_id', $myId)
                 ->where('type', 'walkin_pos')
+                ->where('status', '!=', 'cancelled')
                 ->where('created_at', '>=', $myShiftStart)
+                ->where('created_at', '<', $myShiftEnd)
                 ->sum('total');
 
             $myOrdersCount = Order::where('user_id', $myId)
+                ->where('status', '!=', 'cancelled')
                 ->where('created_at', '>=', $myShiftStart)
+                ->where('created_at', '<', $myShiftEnd)
                 ->count();
 
             $myRecordedReturns = -(float) PaymentEntry::where('user_id', $myId)->where('kind', 'pos_refund')
-                ->whereBetween('posted_at', [$myShiftStart, now()])->get()
+                ->where('posted_at', '>=', $myShiftStart)
+                ->where('posted_at', '<', $myShiftEnd)
+                ->where('posted_at', '<=', now())->get()
                 ->sum(fn (PaymentEntry $entry): float => (float) $entry->cash_amount + (float) $entry->gcash_amount);
             $myShiftRevenue = round($myFolioRevenue + $myPosRevenue - $myRecordedReturns, 2);
         }
@@ -240,6 +250,7 @@ class DashboardController extends Controller
             'conversions' => collect(['12h', '24h'])->filter(fn (string $tier): bool => $stayRates->canConvert($folio, $tier))
                 ->mapWithKeys(fn (string $tier): array => [$tier => ['rate' => $folio->room->getRateForTier($tier), 'checkout' => $folio->room->getCheckoutForTier($tier, $folio->checked_in_at)->format('m/d/Y h:i A')]])->all(),
             'currentTier' => $folio->rate_tier,
+            'hourRate' => (float) ($folio->extra_hour_rate ?? 130),
             'currentCheckout' => $folio->isOpenTime() ? 'Open — bills until checkout' : $folio->expected_checkout_at?->format('m/d/Y h:i A'),
             'conversionRate' => $folio->room->getRateForTier('24h'),
             'conversionCheckout' => $folio->checked_in_at->copy()->addHours(24)->format('m/d/Y h:i A'),

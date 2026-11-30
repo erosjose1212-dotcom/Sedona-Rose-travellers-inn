@@ -116,7 +116,7 @@
 
             <!-- Reconciliation Financial Formula Grid -->
             @if($propertyAccess)
-            <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-4 text-xs">
+            <div class="grid grid-cols-2 sm:grid-cols-6 gap-3 mb-4 text-xs">
                 <div class="p-2.5 bg-slate-50 border border-slate-200">
                     <span class="font-bold text-slate-500 uppercase text-[10px] block">1. Starting Float</span>
                     <div class="font-mono font-bold text-base text-slate-800 mt-0.5">₱{{ number_format($openingFloat, 2) }}</div>
@@ -132,10 +132,15 @@
                     <div class="font-mono font-bold text-base text-rose-700 mt-0.5">-₱{{ number_format($totalExpenses, 2) }}</div>
                 </div>
 
+                <div class="p-2.5 bg-amber-50 border border-amber-200">
+                    <span class="font-bold text-amber-800 uppercase text-[10px] block">4. Cash Added / Removed</span>
+                    <div class="font-mono font-bold text-base text-amber-900 mt-0.5">{{ $cashMovementTotal < 0 ? '-' : '' }}₱{{ number_format(abs($cashMovementTotal), 2) }}</div>
+                </div>
+
                 <div class="p-2.5 bg-sky-50 border border-sky-200">
-                    <span class="font-bold text-sky-800 uppercase text-[10px] block">4. Expected Drawer Cash</span>
+                    <span class="font-bold text-sky-800 uppercase text-[10px] block">5. Expected Drawer Cash</span>
                     <div class="font-mono font-extrabold text-base text-sky-900 mt-0.5">₱{{ number_format($expectedCash, 2) }}</div>
-                    <span class="text-[9px] text-slate-500 font-semibold block mt-0.5">[Float + Cash Inflow - Cash Expenses]</span>
+                    <span class="text-[9px] text-slate-500 font-semibold block mt-0.5">[Float + Cash Inflow - Expenses + Transfers]</span>
                 </div>
 
                 <div class="p-2.5 bg-slate-50 border border-slate-200">

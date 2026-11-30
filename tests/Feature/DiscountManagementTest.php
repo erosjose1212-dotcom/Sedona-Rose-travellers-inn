@@ -57,7 +57,7 @@ class DiscountManagementTest extends TestCase
         $this->assertSame('90.50', $details['after']['3h']);
         $this->assertSame('Updated property policy', $details['reason']);
         $this->seed(DiscountRateSeeder::class);
-        $this->assertDatabaseCount('discount_rates', 24);
+        $this->assertDatabaseCount('discount_rates', 36);
         $this->assertDatabaseHas('discount_rates', ['discount_type' => 'SENIOR', 'room_tier' => 'CLASSIC', 'duration' => '3h', 'amount' => 90.5]);
     }
 

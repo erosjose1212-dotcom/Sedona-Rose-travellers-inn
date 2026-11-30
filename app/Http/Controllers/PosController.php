@@ -17,6 +17,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class PosController extends Controller
@@ -133,7 +134,7 @@ class PosController extends Controller
                         throw new DomainException('The guest stay in this room has changed. Refresh the POS screen and select the guest again.');
                     }
                 }
-                $orderNumber = 'ORD-'.strtoupper(uniqid());
+                $orderNumber = 'ORD-'.strtoupper(substr((string) Str::uuid(), 0, 13));
                 $items = app(InventoryService::class)->consumeStockForOrder(
                     $quantities,
                     $validated['order_type'],

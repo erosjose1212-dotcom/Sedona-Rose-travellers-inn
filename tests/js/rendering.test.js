@@ -357,12 +357,15 @@ test('extend modal submits the selected twelve or twenty-four hour package with 
     const document = documentWith(['xtendForm', 'convertStayForm', 'xtendCurrentTier', 'xtendCurrentCheckout',
         'xtendConversionRate', 'xtendConversionCheckout', 'xtendConvert12Option', 'xtendConvertOption',
         'xtendConversionHint', 'xtendMode', 'xtendConversionReason', 'xtendModalTitle', 'xtendModal', 'xtendHoursOption',
-        'xtendConversionTier', 'xtendConversionSubmit']);
-    const options = { extendUrl: '/extend', convertUrl: '/convert', currentTier: '6h', currentCheckout: 'Current cutoff', canConvert: true,
+        'xtendConversionTier', 'xtendConversionSubmit', 'xtendHourRateLabel', 'xtendHours']);
+    document.elements.xtendHours.options = [{ value: '1' }, { value: '3' }];
+    const options = { hourRate: 150, extendUrl: '/extend', convertUrl: '/convert', currentTier: '6h', currentCheckout: 'Current cutoff', canConvert: true,
         conversions: { '12h': { rate: 1195, checkout: '12-hour cutoff' }, '24h': { rate: 2100, checkout: '24-hour cutoff' } } };
     const context = { document, FOLIO_EXTENSION_OPTIONS: { 1: options }, currentExtensionOptions: null };
     runInNewContext(source, context);
     context.openXtendModal(1, '21');
+    assert.match(document.elements.xtendHourRateLabel.textContent, /150.00/);
+    assert.equal(document.elements.xtendHours.options[1].textContent, '3 Hours (+₱450.00)');
     assert.equal(document.elements.xtendConvert12Option.disabled, false);
     assert.equal(document.elements.xtendConvertOption.disabled, false);
     for (const [tier, rate, checkout] of [['12h', '₱1,195.00', '12-hour cutoff'], ['24h', '₱2,100.00', '24-hour cutoff']]) {
@@ -384,7 +387,8 @@ test('a billing-printed stay can extend while unavailable package conversions st
     const source = blade.slice(blade.indexOf('function openXtendModal('), blade.indexOf('function closeXtendModal('));
     const document = documentWith(['xtendForm', 'convertStayForm', 'xtendCurrentTier', 'xtendCurrentCheckout',
         'xtendConvert12Option', 'xtendConvertOption', 'xtendConversionHint', 'xtendHoursOption',
-        'xtendMode', 'xtendConversionReason', 'xtendModalTitle', 'xtendModal']);
+        'xtendMode', 'xtendConversionReason', 'xtendModalTitle', 'xtendModal', 'xtendHourRateLabel', 'xtendHours']);
+    document.elements.xtendHours.options = [{ value: '1' }];
     const options = { timeLocked: true, extendUrl: '/extend', currentTier: '24h', conversions: {} };
     const context = { document, FOLIO_EXTENSION_OPTIONS: { 1: options }, currentExtensionOptions: null };
     runInNewContext(source, context);

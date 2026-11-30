@@ -311,7 +311,7 @@ class ManagementReportService
     /** @param array<string, string> $catalog @return array<string, float> */
     private function charges(Folio $folio, array $catalog): array
     {
-        $hours = ((int) $folio->extra_hours + (int) $folio->overtime_hours) * 130;
+        $hours = ((int) $folio->extra_hours + (int) $folio->overtime_hours) * (float) ($folio->extra_hour_rate ?? 130);
         $amounts = ['room' => (float) $folio->room_charge + $hours, 'kitchen' => 0.0, 'drinks' => 0.0, 'misc' => (float) $folio->pos_total, 'extras' => (float) $folio->surcharge_total - $hours];
         foreach ($folio->pos_items ?? [] as $item) {
             $key = $this->department($catalog[mb_strtolower(trim($item['name'] ?? ''))] ?? '');

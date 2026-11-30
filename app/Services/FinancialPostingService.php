@@ -51,7 +51,7 @@ class FinancialPostingService
         }, 3);
     }
 
-    public function post(Request $request, Folio|Order $source, string $kind, int $cashCents, int $gcashCents, ?string $reference = null, ?int $approvalId = null, ?int $reversalId = null): PaymentEntry
+    public function post(Request $request, Folio|Order $source, string $kind, int $cashCents, int $gcashCents, ?string $reference = null, ?int $approvalId = null, ?int $reversalId = null, ?int $operatorUserId = null): PaymentEntry
     {
         $this->days->assertWritable();
         $shift = $kind === 'write_off'
@@ -64,10 +64,11 @@ class FinancialPostingService
         if ($gcashCents !== 0 && $reference === '') {
             throw ValidationException::withMessages(['gcash_reference' => 'Record the GCash transaction reference for this money movement.']);
         }
+        $ownerId = $operatorUserId ?? $request->user()->id;
         $entry = PaymentEntry::create([
             'folio_id' => $source instanceof Folio ? $source->id : null,
             'order_id' => $source instanceof Order ? $source->id : null,
-            'shift_id' => $shift?->id, 'user_id' => $request->user()->id,
+            'shift_id' => $shift?->id, 'user_id' => $ownerId,
             'operation_key' => $request->input('operation_key'), 'kind' => $kind,
             'cash_amount' => $cashCents / 100, 'gcash_amount' => $gcashCents / 100,
             'gcash_reference' => $gcashCents !== 0 ? $reference : null, 'posted_at' => now(),
@@ -77,7 +78,8 @@ class FinancialPostingService
             'transaction_id' => $source->transaction_id,
             'receipt_number' => $source instanceof Folio ? $source->receipt_number : null,
             'payment_entry_id' => $entry->id, 'operation_key' => $entry->operation_key,
-            'shift_id' => $entry->shift_id, 'cash_amount' => $entry->cash_amount,
+            'shift_id' => $entry->shift_id, 'operator_user_id' => $ownerId, 'executed_by' => $request->user()->id,
+            'cash_amount' => $entry->cash_amount,
             'gcash_amount' => $entry->gcash_amount, 'gcash_reference' => $entry->gcash_reference,
             'provider_status' => $gcashCents !== 0 ? 'recorded_unverified' : null,
         ]);

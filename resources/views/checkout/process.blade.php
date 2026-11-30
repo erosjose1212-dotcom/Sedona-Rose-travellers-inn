@@ -172,7 +172,7 @@
 
                     <div class="flex items-center">
                         <label class="w-44 font-bold text-sky-800 text-[11px]">XTEND / EXTENSIONS:</label>
-                        <input type="text" value="+{{ $xtendHours }} Hours (₱{{ number_format($xtendHours * 130, 2) }})" readonly tabindex="-1" style="pointer-events: none; background-color: #f1f5f9; user-select: none; border-color: #cbd5e1;" class="form-control-hms font-mono font-bold text-sky-800">
+                        <input type="text" value="+{{ $xtendHours }} Hours (₱{{ number_format($xtendHours * ($hourRate ?? 130), 2) }})" readonly tabindex="-1" style="pointer-events: none; background-color: #f1f5f9; user-select: none; border-color: #cbd5e1;" class="form-control-hms font-mono font-bold text-sky-800">
                     </div>
 
                     <div class="flex items-center">
@@ -281,19 +281,19 @@
                                 <!-- Xtend Stay Extension if applicable -->
                                 @if($xtendHours > 0)
                                     <tr class="border-b bg-sky-50/50">
-                                        <td class="p-1.5 border-r font-medium text-sky-900">Stay Extension (+{{ $xtendHours }}h Xtend @ ₱130.00/hr)</td>
+                                        <td class="p-1.5 border-r font-medium text-sky-900">Stay Extension (+{{ $xtendHours }}h Xtend @ ₱{{ number_format($hourRate ?? 130, 2) }}/hr)</td>
                                         <td class="p-1.5 border-r text-center font-mono">{{ $xtendHours }}</td>
-                                        <td class="p-1.5 border-r text-right font-mono">130.00</td>
-                                        <td class="p-1.5 text-right font-mono font-bold text-sky-800">{{ number_format($xtendHours * 130, 2) }}</td>
+                                        <td class="p-1.5 border-r text-right font-mono">{{ number_format($hourRate ?? 130, 2) }}</td>
+                                        <td class="p-1.5 text-right font-mono font-bold text-sky-800">{{ number_format($xtendHours * ($hourRate ?? 130), 2) }}</td>
                                     </tr>
                                 @endif
 
                                 <!-- Excess Overtime if applicable -->
                                 <tr class="border-b bg-purple-50/50" id="rowExcessOvertimeItem" style="{{ $excessHours > 0 ? '' : 'display: none;' }}">
-                                    <td class="p-1.5 border-r font-medium text-purple-900" id="tdExcessHoursLabel">{{ $folio->isOpenTime() ? 'Additional Hours' : 'Excess Overtime' }} (+<span id="tdExcessHoursQtyText">{{ $excessHours }}</span>h @ ₱130.00/hr)</td>
+                                    <td class="p-1.5 border-r font-medium text-purple-900" id="tdExcessHoursLabel">{{ $folio->isOpenTime() ? 'Additional Hours' : 'Excess Overtime' }} (+<span id="tdExcessHoursQtyText">{{ $excessHours }}</span>h @ ₱{{ number_format($hourRate ?? 130, 2) }}/hr)</td>
                                     <td class="p-1.5 border-r text-center font-mono" id="tdExcessHoursQty">{{ $excessHours }}</td>
-                                    <td class="p-1.5 border-r text-right font-mono">130.00</td>
-                                    <td class="p-1.5 text-right font-mono font-bold text-purple-800" id="tdExcessHoursAmount">{{ number_format($excessHours * 130, 2) }}</td>
+                                    <td class="p-1.5 border-r text-right font-mono">{{ number_format($hourRate ?? 130, 2) }}</td>
+                                    <td class="p-1.5 text-right font-mono font-bold text-purple-800" id="tdExcessHoursAmount">{{ number_format($excessHours * ($hourRate ?? 130), 2) }}</td>
                                 </tr>
 
                                 <!-- POS / Kitchen / Amenity Items -->
@@ -481,7 +481,7 @@
     let checkOutTimestamp = new Date("{{ $checkOutTime->toIso8601String() }}").getTime();
     let updatingStayEstimate = false;
     let addOnsTotal = {{ (float)$addOnsTotal }};
-    let addHourUnitPrice = 130;
+    let addHourUnitPrice = @json($hourRate ?? 130);
     let addHoursRate = {{ (float)$addHoursRate }};
     let grossTotal = {{ (float)$totalCharge }};
     const discountRates = @json($discountOptions);

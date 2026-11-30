@@ -82,6 +82,7 @@ class CheckInController extends Controller
                 'status' => 'active', 'room_charge' => $room->getRateForTier($tier), 'pos_items' => [],
                 'discount_type' => $guest->is_pwd ? 'PWD' : ($guest->is_senior ? 'SENIOR' : 'NONE'),
                 'discount_schedule' => DiscountService::rates(),
+                'extra_hour_rate' => config('sedona.extra_hour_rate', 130),
                 'discount_id_ref' => $guest->isEligibleForDiscount() ? trim($data['discount_id_ref']) : null,
                 'senior_pwd_discount' => $guest->isEligibleForDiscount(), 'payment_method' => 'cash',
             ]);
@@ -179,7 +180,7 @@ class CheckInController extends Controller
         $this->posting->execute($request, 'folio.extend', $folio->id, $data, function () use ($request, $folio, $extraHours): array {
             [$locked] = $this->lockActive($folio);
             if ($locked->isOpenTime()) {
-                throw ValidationException::withMessages(['hours' => 'Open Time already bills additional hours automatically at ₱130 per hour. Use package conversion for a 12-hour or 24-hour stay.']);
+                throw ValidationException::withMessages(['hours' => 'Open Time already bills additional hours automatically at ₱'.number_format($locked->extra_hour_rate ?? 130, 2).' per hour. Use package conversion for a 12-hour or 24-hour stay.']);
             }
             $checkout = $locked->room->getCheckoutForTier($locked->rate_tier, $locked->checked_in_at, (int) $locked->extra_hours + $extraHours);
             if (! $checkout->gt($locked->expected_checkout_at)) {
@@ -311,7 +312,7 @@ class CheckInController extends Controller
             [$locked] = $this->lockActive($folio);
             $before = $locked->only(['payment_method', 'cash_tendered', 'gcash_amount', 'gcash_reference', 'room_charge', 'discount_type', 'discount_id_ref', 'checked_in_at', 'deposit_status']);
             $this->applyDraft($locked, $request, $data);
-            $bill = app(BillingService::class)->calculate($locked);
+            $bill = app(BillingService::class)->calculate($locked, includeOvertime: false);
             $locked->fill($bill['attributes']);
             $cash = BillingService::cents($locked->cash_tendered);
             $gcash = $locked->payment_method === 'cash' ? 0 : BillingService::cents($locked->gcash_amount);
@@ -457,6 +458,8 @@ class CheckInController extends Controller
 
     public function showBillingStatement(Request $request, Folio $folio): View
     {
+        abort_if($folio->status === 'voided', 409, 'Cancelled stays cannot issue billing statements.');
+
         return view('checkout.billing', $this->viewData($folio, $request) + ['extensionCorrected' => $this->hasExtensionCorrection($folio)]);
     }
 

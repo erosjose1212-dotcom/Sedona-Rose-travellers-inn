@@ -38,6 +38,7 @@ class ShiftController extends Controller
         $cashRevenue = 0.0;
         $gcashCollections = 0.0;
         $totalExpenses = 0.0;
+        $cashMovementTotal = 0.0;
         $expectedCash = 5000.0;
         $moneyCountCash = null;
         $depositReconciliation = null;
@@ -50,6 +51,7 @@ class ShiftController extends Controller
             $cashRevenue = $summary['cashSales'];
             $gcashCollections = $summary['gcashSales'];
             $totalExpenses = $summary['drawerExpenses'];
+            $cashMovementTotal = (float) ($summary['cashMovementsTotal'] ?? (isset($summary['cashMovements']) ? $summary['cashMovements']->sum('amount') : 0));
             $expectedCash = $summary['expectedCash'] ?? $summary['netCash'];
             $moneyCountCash = $summary['moneyCountCash'];
             $depositReconciliation = $summary['depositReconciliation'];
@@ -67,7 +69,7 @@ class ShiftController extends Controller
         $pendingHandovers = config('sedona.shift_handover_enabled') ? $pendingHandovers->orderBy('id')->get() : collect();
         $drawerStatus = $this->shiftAccess->paymentStatus($request->user());
 
-        return view('shifts.index', compact('activeShift', 'pastShifts', 'shiftExpenses', 'openingFloat', 'cashRevenue', 'gcashCollections', 'totalExpenses', 'expectedCash', 'canOperateActiveShift', 'pendingHandovers', 'drawerStatus', 'propertyAccess', 'reportPeriod', 'moneyCountCash', 'depositReconciliation'));
+        return view('shifts.index', compact('activeShift', 'pastShifts', 'shiftExpenses', 'openingFloat', 'cashRevenue', 'gcashCollections', 'totalExpenses', 'cashMovementTotal', 'expectedCash', 'canOperateActiveShift', 'pendingHandovers', 'drawerStatus', 'propertyAccess', 'reportPeriod', 'moneyCountCash', 'depositReconciliation'));
     }
 
     public function openShift(Request $request, AuditService $audit): RedirectResponse

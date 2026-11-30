@@ -6,6 +6,7 @@ use App\Models\Folio;
 use App\Models\Room;
 use App\Services\FinancialSummaryService;
 use App\Services\ShiftAccessService;
+use App\Services\ShiftCalendar;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -14,7 +15,8 @@ class ReportController extends Controller
     public function index(Request $request, FinancialSummaryService $financials, ShiftAccessService $custody): View
     {
         $weekStart = now()->subDays(7)->startOfDay();
-        $today = $financials->period(now()->startOfDay(), now());
+        [$dayStart, $dayEnd] = ShiftCalendar::bounds(ShiftCalendar::date());
+        $today = $financials->period($dayStart->setTimezone(config('app.timezone')), $dayEnd->setTimezone(config('app.timezone')), shiftBased: true);
         $week = $financials->period($weekStart, now());
         $todayRevenue = $today['netRevenue'];
         $todayCollections = round($today['cashCollections'] + $today['gcashCollections'], 2);

@@ -47,7 +47,8 @@ class BillingService
                 $addOnItems[] = ['name' => $name, 'qty' => $qty, 'price' => $price / 100, 'amount' => $qty * $price / 100];
             }
         }
-        $hoursCents = ($xtendHours + $excessHours) * 13000;
+        $hourRateCents = self::cents($folio->extra_hour_rate ?? 130);
+        $hoursCents = ($xtendHours + $excessHours) * $hourRateCents;
         if ($settled) {
             $savedExtraCents = max(0, self::cents($folio->surcharge_total) - $hoursCents);
             if ($savedExtraCents !== $extraCents) {
@@ -81,7 +82,8 @@ class BillingService
         return [
             'checkInTime' => $folio->checked_in_at, 'checkOutTime' => $checkOutTime, 'expectedCheckoutAt' => $folio->expected_checkout_at,
             'tierHours' => $tierHours, 'xtendHours' => $xtendHours, 'totalBookedHours' => $totalBookedHours, 'elapsedMinutes' => $elapsedMinutes, 'excessHours' => $excessHours,
-            'xtendRate' => $xtendHours * 130, 'excessRate' => $excessHours * 130, 'addHoursRate' => $hoursCents / 100,
+            'hourRate' => $hourRateCents / 100,
+            'xtendRate' => $xtendHours * ($hourRateCents / 100), 'excessRate' => $excessHours * ($hourRateCents / 100), 'addHoursRate' => $hoursCents / 100,
             'roomRate' => $roomCents / 100, 'addOnItems' => $addOnItems, 'addOnsTotal' => ($posCents + $extraCents) / 100,
             'subTotal' => $grossCents / 100, 'totalCharge' => $grossCents / 100, 'grossTotal' => $grossCents / 100,
             'totalDiscount' => $discountCents / 100, 'discountType' => $discountType ?? 'NONE', 'discountIdRef' => $folio->discount_id_ref,

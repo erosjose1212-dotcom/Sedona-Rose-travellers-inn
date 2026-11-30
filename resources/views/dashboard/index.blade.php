@@ -200,7 +200,7 @@
                                         data-checkout-time="{{ $folio->expected_checkout_at->toIso8601String() }}"
                                         data-stay-mode="{{ $folio->isOpenTime() ? 'open' : 'fixed' }}"
                                         data-checkin-time="{{ $folio->checked_in_at->toIso8601String() }}"
-                                        data-base-rate="{{ $folio->room_charge }}"
+                                        data-base-rate="{{ $folio->room_charge }}" data-hour-rate="{{ $folio->extra_hour_rate ?? 130 }}"
                                         data-folio-id="{{ $folio->id }}"
                                         data-status="{{ $room->status }}">
                                         <td data-label="Room" class="font-bold font-mono text-sm">{{ $room->number }}</td>

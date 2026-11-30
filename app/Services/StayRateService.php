@@ -64,7 +64,7 @@ class StayRateService
         $checkout = $room->getCheckoutForTier($tier, $folio->checked_in_at, $extraHours);
         $openTime = $folio->isOpenTime() && $event === 'folio.room_transferred';
         $this->assertReservationAvailable($room, now(), $checkout, $folio->booking_id, $openTime);
-        $before = $folio->only(['room_id', 'rate_tier', 'stay_mode', 'room_charge', 'extra_hours', 'expected_checkout_at', 'net_total']);
+        $before = $folio->only(['room_id', 'rate_tier', 'stay_mode', 'room_charge', 'extra_hours', 'expected_checkout_at', 'discount_override_amount', 'net_total']);
         $folio->room_id = $room->id;
         $folio->setRelation('room', $room);
         $folio->rate_tier = $tier;

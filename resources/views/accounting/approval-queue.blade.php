@@ -72,6 +72,21 @@
                         <form method="POST" action="{{ route('approvals.execute', $approval) }}" class="grid gap-2">
                             @csrf<input name="operation_key" type="hidden" value="{{ (string) \Illuminate\Support\Str::uuid() }}">
                             @if(auth()->user()->can('review-financial') && in_array($approval->kind, ['deposit_refund', 'pos_refund', 'expense_reversal', 'cash_drop', 'float_addition', 'bank_deposit']))
+                                @php
+                                    $cashOwnerAt = $approval->kind === 'expense_reversal' ? $approval->source?->created_at : $approval->created_at;
+                                    $cashOwnerId = $approval->kind === 'expense_reversal' ? $approval->source?->user_id : $approval->requested_by;
+                                    $sameCashPeriod = $cashOwnerAt && $cashOwnerAt->gte($cashHandlerPeriod[0]) && $cashOwnerAt->lt($cashHandlerPeriod[1]);
+                                @endphp
+                                <label class="text-xs text-slate-600">Cashier handling this money
+                                    <input type="hidden" name="cash_handler_period_start" value="{{ $cashHandlerPeriod[0]->toIso8601String() }}">
+                                    <select name="cash_handler_id" required class="form-control-hms">
+                                        <option value="">Choose the cashier handling this payment or transfer</option>
+                                        @foreach($cashHandlers as $cashHandler)
+                                            <option value="{{ $cashHandler->id }}" @selected($sameCashPeriod && $cashHandler->id === $cashOwnerId)>{{ $cashHandler->name }}</option>
+                                        @endforeach
+                                    </select>
+                                </label>
+                                <p class="text-xs text-slate-500">Records this movement on the selected cashier’s current shift, {{ $cashHandlerPeriod[0]->format('M j g:i A') }}–{{ $cashHandlerPeriod[1]->format('M j g:i A') }}.</p>
                                 <label class="text-xs text-slate-600">Reason if covering another drawer<input name="shift_override_reason" maxlength="500" class="form-control-hms"></label>
                             @endif
                             <button class="btn-occupied">{{ $approval->kind === 'write_off' ? 'Apply approved write-off' : 'Apply approved action' }}</button>

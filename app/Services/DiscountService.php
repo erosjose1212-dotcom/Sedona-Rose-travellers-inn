@@ -37,41 +37,53 @@ class DiscountService
         'DC' => [
             'CLASSIC' => [
                 '3h' => 40.00,
+                '4h' => 50.00,
                 '6h' => 0.00,
                 '12h' => 55.00,
                 '24h' => 95.00,
+                'promo' => 40.00,
             ],
             'PREMIUM' => [
                 '3h' => 50.00,
+                '4h' => 60.00,
                 '6h' => 0.00,
                 '12h' => 60.00,
                 '24h' => 105.00,
+                'promo' => 50.00,
             ],
             'VIP' => [
                 '3h' => 65.00,
+                '4h' => 80.00,
                 '6h' => 0.00,
                 '12h' => 70.00,
                 '24h' => 115.00,
+                'promo' => 65.00,
             ],
         ],
         'SENIOR' => [
             'CLASSIC' => [
                 '3h' => 79.00,
+                '4h' => 105.00,
                 '6h' => 158.00,
                 '12h' => 195.00,
                 '24h' => 340.00,
+                'promo' => 79.00,
             ],
             'PREMIUM' => [
                 '3h' => 99.00,
+                '4h' => 125.00,
                 '6h' => 178.00,
                 '12h' => 215.00,
                 '24h' => 375.00,
+                'promo' => 99.00,
             ],
             'VIP' => [
                 '3h' => 139.00,
+                '4h' => 165.00,
                 '6h' => 218.00,
                 '12h' => 255.00,
                 '24h' => 460.00,
+                'promo' => 139.00,
             ],
         ],
     ];
@@ -144,6 +156,9 @@ class DiscountService
         if (str_starts_with($d, '24')) {
             return '24h';
         }
+        if ($d === 'promo' || str_contains($d, 'promo')) {
+            return 'promo';
+        }
 
         return '3h';
     }
@@ -168,7 +183,9 @@ class DiscountService
         $normTier = self::normalizeRoomTier($roomType);
         $normDur = self::normalizeDuration($duration);
 
-        return ($schedule ?? self::rates())[$lookupCategory][$normTier][$normDur] ?? 0.00;
+        $rates = ($schedule ?? self::rates())[$lookupCategory][$normTier] ?? [];
+
+        return $rates[$normDur] ?? ($normDur === 'promo' ? ($rates['3h'] ?? 0.00) : 0.00);
     }
 
     /**
@@ -176,14 +193,10 @@ class DiscountService
      */
     public static function getOptionsForRoom(string $roomType, string $duration, ?array $schedule = null): array
     {
-        $normTier = self::normalizeRoomTier($roomType);
-        $normDur = self::normalizeDuration($duration);
-        $rates = $schedule ?? self::rates();
-
         return [
-            'SENIOR' => $rates['SENIOR'][$normTier][$normDur] ?? 0.00,
-            'PWD' => $rates['SENIOR'][$normTier][$normDur] ?? 0.00,
-            'DC' => $rates['DC'][$normTier][$normDur] ?? 0.00,
+            'SENIOR' => self::getDiscountAmount('SENIOR', $roomType, $duration, $schedule),
+            'PWD' => self::getDiscountAmount('PWD', $roomType, $duration, $schedule),
+            'DC' => self::getDiscountAmount('DC', $roomType, $duration, $schedule),
         ];
     }
 

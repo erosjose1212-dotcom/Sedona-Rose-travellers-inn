@@ -24,7 +24,7 @@ class AllRoomDiscountTest extends TestCase
     {
         return [
             '3 hours' => ['3h', ['Classic Room' => 395, 'Premium Room' => 495, 'VIP Suite Room' => 695], ['Classic Room' => 40, 'Premium Room' => 50, 'VIP Suite Room' => 65], ['Classic Room' => 79, 'Premium Room' => 99, 'VIP Suite Room' => 139]],
-            '4 hours, no configured deduction' => ['4h', ['Classic Room' => 525, 'Premium Room' => 625, 'VIP Suite Room' => 825], ['Classic Room' => 0, 'Premium Room' => 0, 'VIP Suite Room' => 0], ['Classic Room' => 0, 'Premium Room' => 0, 'VIP Suite Room' => 0]],
+            '4 hours' => ['4h', ['Classic Room' => 525, 'Premium Room' => 625, 'VIP Suite Room' => 825], ['Classic Room' => 50, 'Premium Room' => 60, 'VIP Suite Room' => 80], ['Classic Room' => 105, 'Premium Room' => 125, 'VIP Suite Room' => 165]],
             '6 hours' => ['6h', ['Classic Room' => 785, 'Premium Room' => 885, 'VIP Suite Room' => 1085], ['Classic Room' => 0, 'Premium Room' => 0, 'VIP Suite Room' => 0], ['Classic Room' => 158, 'Premium Room' => 178, 'VIP Suite Room' => 218]],
             '12 hours' => ['12h', ['Classic Room' => 1195, 'Premium Room' => 1295, 'VIP Suite Room' => 1395], ['Classic Room' => 55, 'Premium Room' => 60, 'VIP Suite Room' => 70], ['Classic Room' => 195, 'Premium Room' => 215, 'VIP Suite Room' => 255]],
             '24 hours' => ['24h', ['Classic Room' => 2100, 'Premium Room' => 2300, 'VIP Suite Room' => 2500], ['Classic Room' => 95, 'Premium Room' => 105, 'VIP Suite Room' => 115], ['Classic Room' => 340, 'Premium Room' => 375, 'VIP Suite Room' => 460]],

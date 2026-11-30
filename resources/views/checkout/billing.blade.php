@@ -253,7 +253,7 @@
                 <tr>
                     <td class="col-item">Stay Extension (+{{ $xtendHours }}h Xtend)</td>
                     <td class="col-qty font-mono">{{ $xtendHours }}</td>
-                    <td class="col-price font-mono">130.00</td>
+                    <td class="col-price font-mono">{{ number_format($hourRate ?? 130, 2) }}</td>
                     <td class="col-total font-mono font-bold">{{ number_format($xtendRate, 2) }}</td>
                 </tr>
                 @endif
@@ -261,7 +261,7 @@
                 <tr>
                     <td class="col-item">{{ $folio->isOpenTime() ? 'Additional Hours' : 'Excess Hours' }} (+{{ $excessHours }}h{{ $folio->isOpenTime() ? '' : ' Overstay' }})</td>
                     <td class="col-qty font-mono">{{ $excessHours }}</td>
-                    <td class="col-price font-mono">130.00</td>
+                    <td class="col-price font-mono">{{ number_format($hourRate ?? 130, 2) }}</td>
                     <td class="col-total font-mono font-bold">{{ number_format($excessRate, 2) }}</td>
                 </tr>
                 @endif

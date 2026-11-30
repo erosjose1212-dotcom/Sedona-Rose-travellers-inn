@@ -472,11 +472,12 @@ class SedonaAudioEngine {
         const checkIn = new Date(el.getAttribute('data-checkin-time')).getTime();
         const baseEnd = new Date(el.getAttribute('data-checkout-time')).getTime();
         const baseRate = Number(el.getAttribute('data-base-rate'));
+        const hourRate = Number(el.getAttribute('data-hour-rate') ?? 130);
         if (!Number.isFinite(checkIn) || !Number.isFinite(baseEnd) || !Number.isFinite(baseRate)) return null;
         const graceEnd = baseEnd + 15 * 60000;
         const elapsedMinutes = Math.floor(Math.max(0, now - checkIn) / 60000);
         const additionalHours = Math.ceil(Math.max(0, now - graceEnd) / 3600000);
-        const charge = ((Math.round(baseRate * 100) + additionalHours * 13000) / 100).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const charge = ((Math.round(baseRate * 100) + additionalHours * Math.round(hourRate * 100)) / 100).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         const summary = `${Math.floor(elapsedMinutes / 60)}h ${elapsedMinutes % 60}m used · Room charge ₱${charge}`;
         const timer = el.querySelector('.stay-countdown-timer');
         if (timer) timer.textContent = `OPEN TIME · ${summary}`;

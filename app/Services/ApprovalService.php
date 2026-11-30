@@ -11,6 +11,7 @@ use App\Models\PaymentEntry;
 use App\Models\PosItem;
 use App\Models\Shift;
 use App\Models\StatementLine;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -99,7 +100,15 @@ class ApprovalService
             abort_unless($request->user()->hasAnyRole(['admin', 'owner']), 403);
         }
 
-        return $this->posting->execute($request, 'approval.execute', $approval->id, ['approval_id' => $approval->id, 'shift_override_reason' => $request->input('shift_override_reason')], function () use ($request, $approval): array {
+        $operationData = ['approval_id' => $approval->id, 'shift_override_reason' => $request->input('shift_override_reason')];
+        if ($request->filled('cash_handler_id')) {
+            $operationData['cash_handler_id'] = $request->integer('cash_handler_id');
+        }
+        if ($request->filled('cash_handler_period_start')) {
+            $operationData['cash_handler_period_start'] = $request->input('cash_handler_period_start');
+        }
+
+        return $this->posting->execute($request, 'approval.execute', $approval->id, $operationData, function () use ($request, $approval): array {
             $approval = ApprovalRequest::whereKey($approval->id)->lockForUpdate()->firstOrFail();
             $canApplyStock = $approval->isStockChange() && in_array($approval->status, ['pending', 'approved'], true);
             if (! $canApplyStock && ($approval->status !== 'approved' || ($approval->reviewed_by === $approval->requested_by && ! $approval->permitsOwnerSelfReview($approval->reviewer)))) {
@@ -108,6 +117,10 @@ class ApprovalService
             $source = $this->source($approval->kind, $approval->source_id);
             $this->requireCurrent($approval, $source);
             $data = $approval->payload;
+            $cashHandlerId = null;
+            if (in_array($approval->kind, ['deposit_refund', 'pos_refund', 'expense_reversal', 'cash_drop', 'float_addition', 'bank_deposit'], true)) {
+                $cashHandlerId = $this->cashHandler($request, $approval, $source);
+            }
             if ($approval->isStockChange()) {
                 $this->applyStockChange($request, $approval);
 
@@ -131,17 +144,20 @@ class ApprovalService
                 $source->recalculate();
             } elseif ($approval->kind === 'deposit_refund') {
                 $amount = BillingService::cents($data['amount']);
-                $entry = $this->posting->post($request, $source, 'deposit_refund', $data['payment_method'] === 'cash' ? -$amount : 0, $data['payment_method'] === 'gcash' ? -$amount : 0, $data['gcash_reference'] ?? null, $approval->id);
+                $entry = $this->posting->post($request, $source, 'deposit_refund', $data['payment_method'] === 'cash' ? -$amount : 0, $data['payment_method'] === 'gcash' ? -$amount : 0, $data['gcash_reference'] ?? null, $approval->id, null, $cashHandlerId);
                 $this->posting->allocateRefund($entry, $source, $amount);
                 $source->update(['deposit_refunded_amount' => (BillingService::cents($source->deposit_refunded_amount) + $amount) / 100, 'deposit_refunded_at' => now()]);
             } elseif ($approval->kind === 'pos_refund') {
                 $amount = BillingService::cents($data['amount']);
-                $this->posting->post($request, $source->order, 'pos_refund', $data['payment_method'] === 'cash' ? -$amount : 0, $data['payment_method'] === 'gcash' ? -$amount : 0, $data['gcash_reference'] ?? null, $approval->id, $source->id);
+                $this->posting->post($request, $source->order, 'pos_refund', $data['payment_method'] === 'cash' ? -$amount : 0, $data['payment_method'] === 'gcash' ? -$amount : 0, $data['gcash_reference'] ?? null, $approval->id, $source->id, $cashHandlerId);
             } elseif ($approval->kind === 'expense_reversal') {
                 $shift = $source->payment_source === 'cash_drawer' ? $this->custody->requireOperatingShift($request->user(), $request->input('shift_override_reason'), 'expense.reversal') : null;
-                Expense::create(['user_id' => $request->user()->id, 'shift_id' => $shift?->id, 'voucher_number' => Expense::generateVoucherNumber(), 'expense_date' => $this->days->date(), 'category' => $source->category, 'description' => 'Returned expense '.$source->voucher_number, 'amount' => -BillingService::cents($source->amount) / 100, 'payment_source' => $source->payment_source, 'receipt_reference' => $approval->evidence_reference, 'status' => 'approved', 'reversal_of_id' => $source->id, 'approval_request_id' => $approval->id, 'notes' => $approval->reason]);
+                Expense::create(['user_id' => $cashHandlerId, 'shift_id' => $shift?->id, 'voucher_number' => Expense::generateVoucherNumber(), 'expense_date' => $this->days->date(), 'category' => $source->category, 'description' => 'Returned expense '.$source->voucher_number, 'amount' => -BillingService::cents($source->amount) / 100, 'payment_source' => $source->payment_source, 'receipt_reference' => $approval->evidence_reference, 'status' => 'approved', 'reversal_of_id' => $source->id, 'approval_request_id' => $approval->id, 'notes' => $approval->reason]);
                 if ($source->status === 'rejected_paid') {
                     $source->update(['status' => 'approved']);
+                }
+                if ($shift) {
+                    $shift->update(['total_expenses' => app(FinancialSummaryService::class)->shift($shift)['drawerExpenses']]);
                 }
             } elseif (in_array($approval->kind, ['cash_drop', 'float_addition', 'bank_deposit'], true)) {
                 $shift = $this->custody->requireOperatingShift($request->user(), $request->input('shift_override_reason'), $approval->kind);
@@ -152,7 +168,7 @@ class ApprovalService
                 if ($approval->kind !== 'float_addition' && $amount > BillingService::cents(app(FinancialSummaryService::class)->shift($shift)['expectedCash'])) {
                     throw ValidationException::withMessages(['amount' => 'Movement exceeds expected drawer cash.']);
                 }
-                CashMovement::create(['shift_id' => $shift->id, 'user_id' => $request->user()->id, 'approval_request_id' => $approval->id, 'operation_key' => $request->input('operation_key'), 'kind' => $approval->kind, 'destination' => $data['destination'], 'amount' => ($approval->kind === 'float_addition' ? $amount : -$amount) / 100, 'reference' => $data['reference'], 'business_date' => $this->days->date(), 'posted_at' => now()]);
+                CashMovement::create(['shift_id' => $shift->id, 'user_id' => $cashHandlerId, 'approval_request_id' => $approval->id, 'operation_key' => $request->input('operation_key'), 'kind' => $approval->kind, 'destination' => $data['destination'], 'amount' => ($approval->kind === 'float_addition' ? $amount : -$amount) / 100, 'reference' => $data['reference'], 'business_date' => $this->days->date(), 'posted_at' => now()]);
             } elseif ($approval->kind === 'handover_variance') {
                 $source->update(['handover_status' => 'variance_approved']);
             } elseif ($approval->kind === 'write_off') {
@@ -168,11 +184,33 @@ class ApprovalService
                 $source->room->update(['status' => 'available']);
             }
             $approval->update(['status' => 'executed', 'executed_by' => $request->user()->id, 'executed_at' => now()]);
-            $this->audit->record($request, 'approval.executed', $approval, ['kind' => $approval->kind, 'source_id' => $approval->source_id,
+            $this->audit->record($request, 'approval.executed', $approval, ['kind' => $approval->kind, 'source_id' => $approval->source_id, 'cash_handler_id' => $cashHandlerId,
                 'payload' => $data] + (isset($billingAt) ? ['billing_at' => $billingAt->toIso8601String()] : []));
 
             return ['approval_id' => $approval->id];
         });
+    }
+
+    private function cashHandler(Request $request, ApprovalRequest $approval, Model $source): int
+    {
+        if (! $request->user()->can('review-financial')) {
+            return (int) $request->user()->id;
+        }
+        $defaultAt = $approval->kind === 'expense_reversal' ? $source->created_at : $approval->created_at;
+        $defaultId = $approval->kind === 'expense_reversal' ? $source->user_id : $approval->requested_by;
+        [$start, $end] = ShiftCalendar::bounds(ShiftCalendar::date(), ShiftCalendar::shift());
+        if ($request->filled('cash_handler_period_start') && $request->input('cash_handler_period_start') !== $start->toIso8601String()) {
+            throw ValidationException::withMessages(['cash_handler_id' => 'The shift changed while this page was open. Reload it and choose the cashier handling this money now.']);
+        }
+        $samePeriod = $defaultAt->greaterThanOrEqualTo($start) && $defaultAt->lessThan($end);
+        $data = $request->validate(['cash_handler_id' => [! $samePeriod ? 'required' : 'nullable', 'integer', 'min:1']]);
+        $handlerId = (int) ($data['cash_handler_id'] ?? $defaultId);
+        $handler = User::whereKey($handlerId)->where('is_active', true)->whereNull('removed_at')->first();
+        if (! $handler || ! $handler->can('record_payments')) {
+            throw ValidationException::withMessages(['cash_handler_id' => 'Choose the active cashier handling this money in the current shift.']);
+        }
+
+        return $handlerId;
     }
 
     private function applyStockChange(Request $request, ApprovalRequest $approval): void

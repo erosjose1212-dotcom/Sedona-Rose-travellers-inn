@@ -42,8 +42,7 @@ class AccountingExportService
             $lines = $this->lines($day->snapshot, $settings['account_mappings']);
             $prior = AccountingExport::where('business_day_id', $day->id)->where('status', 'delivered')->where('destination', $settings['destination'])->where('version', '<', $day->version)->latest('version')->first();
             if ($prior) {
-                $previousSnapshot = DB::table('business_day_snapshots')->where('business_day_id', $day->id)->where('version', $prior->version)->value('snapshot');
-                $previous = $this->lines(json_decode($previousSnapshot, true, 512, JSON_THROW_ON_ERROR), $prior->configuration['account_mappings']);
+                $previous = array_filter($prior->lines, fn (array $line): bool => ! str_starts_with($line['source'], 'reverse:'));
                 $lines = array_merge(array_map(fn (array $line): array => ['source' => 'reverse:'.$prior->id.':'.$line['source'], 'account' => $line['account'], 'debit_cents' => $line['credit_cents'], 'credit_cents' => $line['debit_cents']], $previous), $lines);
             }
             if (array_sum(array_column($lines, 'debit_cents')) !== array_sum(array_column($lines, 'credit_cents'))) {
@@ -73,7 +72,7 @@ class AccountingExportService
         };
         foreach ($snapshot['folios'] as $folio) {
             $source = 'folio:'.$folio['id'];
-            $overtime = (($folio['extra_hours'] ?? 0) + ($folio['overtime_hours'] ?? 0)) * 13000;
+            $overtime = (($folio['extra_hours'] ?? 0) + ($folio['overtime_hours'] ?? 0)) * BillingService::cents($folio['extra_hour_rate'] ?? 130);
             foreach (['room_revenue' => BillingService::cents($folio['room_charge']), 'overtime_revenue' => $overtime, 'surcharge_revenue' => BillingService::cents($folio['surcharge_total']) - $overtime, 'dining_revenue' => BillingService::cents($folio['pos_total'])] as $account => $amount) {
                 $pair($source, 'guest_receivable', $account, $amount);
             }

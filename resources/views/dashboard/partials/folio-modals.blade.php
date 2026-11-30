@@ -64,7 +64,7 @@
                 <span class="font-mono font-bold text-sm text-[#421A2B]" id="checkInRatePreview">₱395.00</span>
             </div>
 
-            <p id="checkInOpenTimeNotice" class="hidden text-xs text-slate-600">No fixed checkout. The first 3 hours use the standard room rate, with 15 minutes of grace, then ₱130 per additional hour or part thereof until checkout. Hourly reminders do not add another grace period.</p>
+            <p id="checkInOpenTimeNotice" data-hour-rate="{{ config('sedona.extra_hour_rate', 130) }}" class="hidden text-xs text-slate-600">No fixed checkout. The first 3 hours use the standard room rate, with 15 minutes of grace, then ₱{{ number_format(config("sedona.extra_hour_rate", 130), 2) }} per additional hour or part thereof until checkout. Hourly reminders do not add another grace period.</p>
 
             <div class="flex items-center space-x-2 pt-1">
                 <input type="checkbox" name="is_senior" id="isSenior" value="1" class="rounded text-red-700">
@@ -110,8 +110,8 @@
             @csrf
             <input type="hidden" name="operation_key" value="{{ (string) \Illuminate\Support\Str::uuid() }}">
             <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">Select Hours to Extend (₱130.00/hr):</label>
-                <select name="hours" class="form-control-hms font-bold">
+                <label class="block text-xs font-bold text-slate-700 mb-1"><span id="xtendHourRateLabel">Select Hours to Extend</span></label>
+                <select name="hours" id="xtendHours" class="form-control-hms font-bold">
                     <option value="1">1 Hour (+₱130.00)</option>
                     <option value="2">2 Hours (+₱260.00)</option>
                     <option value="3" selected>3 Hours (+₱390.00)</option>
@@ -317,7 +317,8 @@
         if (tier === 'open' && document.getElementById('checkInOpenTimeNotice')) {
             const format = time => new Date(time).toLocaleTimeString('en-US', { timeZone: 'Asia/Manila', hour: '2-digit', minute: '2-digit', hour12: true });
             const baseEnd = window.sedonaClock.now() + 3 * 3600000;
-            document.getElementById('checkInOpenTimeNotice').textContent = `No fixed checkout. 3-hour base ends at ${format(baseEnd)}; grace ends at ${format(baseEnd + 15 * 60000)}. Then ₱130 per additional hour or part thereof until checkout. Hourly reminders do not restart grace.`;
+            const hourlyRate = Number(document.getElementById('checkInOpenTimeNotice').dataset?.hourRate ?? 130);
+            document.getElementById('checkInOpenTimeNotice').textContent = `No fixed checkout. 3-hour base ends at ${format(baseEnd)}; grace ends at ${format(baseEnd + 15 * 60000)}. Then ₱${hourlyRate.toFixed(2)} per additional hour or part thereof until checkout. Hourly reminders do not restart grace.`;
         }
     }
     function closeCheckInModal() {
@@ -337,7 +338,14 @@
         currentExtensionOptions = options;
         document.getElementById('xtendForm').action = options.extendUrl;
         document.getElementById('convertStayForm').action = options.convertUrl;
-        document.getElementById('xtendCurrentTier').textContent = options.openTime ? 'Open Time (3-hour base, then ₱130/hour)' : options.currentTier === 'promo' ? 'Midnight promo' : options.currentTier;
+        const hourRate = Number(options.hourRate ?? 130);
+        document.getElementById('xtendHourRateLabel').textContent = `Select Hours to Extend (₱${hourRate.toFixed(2)}/hr)`;
+        document.getElementById('xtendHoursOption').textContent = `Add extra hours at ₱${hourRate.toFixed(2)} per hour`;
+        for (const option of document.getElementById('xtendHours').options) {
+            const hours = Number(option.value);
+            option.textContent = `${hours} ${hours === 1 ? 'Hour' : 'Hours'} (+₱${(hours * hourRate).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})`;
+        }
+        document.getElementById('xtendCurrentTier').textContent = options.openTime ? `Open Time (3-hour base, then ₱${hourRate.toFixed(2)}/hour)` : options.currentTier === 'promo' ? 'Midnight promo' : options.currentTier;
         document.getElementById('xtendCurrentCheckout').textContent = options.currentCheckout || 'Not set';
         document.getElementById('xtendConvert12Option').disabled = !options.conversions['12h'];
         document.getElementById('xtendConvertOption').disabled = !options.conversions['24h'];
