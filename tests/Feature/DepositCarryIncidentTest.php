@@ -22,6 +22,58 @@ class DepositCarryIncidentTest extends TestCase
 {
     use RefreshDatabase;
 
+    #[TestWith(['cashier'])]
+    #[TestWith(['front_desk'])]
+    public function test_guest_deposits_have_their_own_cashier_page_without_changing_money(string $role): void
+    {
+        [$folio] = $this->receiveRoom29Deposit();
+        $cashier = auth()->user();
+        $cashier->syncRoles(Role::findOrCreate($role, 'web'));
+
+        $this->get(route('dashboard'))->assertOk()->assertSee(route('guest-deposits.index'))
+            ->assertDontSee('aria-label="Guest deposit handover"', false);
+        $this->get(route('guest-deposits.index'))->assertOk()->assertViewIs('shifts.deposits')
+            ->assertViewHas('depositReconciliation', fn (array $deposit): bool => $deposit['cashReceived'] === 2500.0 && $deposit['closingCashHeld'] === 2500.0)
+            ->assertSee('Back to Front Desk')->assertSee('Guest deposit handover')->assertDontSee('@if');
+        $this->get(route('guest-deposits.index'))->assertOk();
+
+        $this->at('2026-11-25 12:00');
+        $this->actingAs($this->cashier('Next cashier'));
+        $this->get(route('guest-deposits.index', ['date' => '2000-01-01', 'shift' => 'night', 'user_id' => $cashier->id]))->assertOk()
+            ->assertViewHas('depositReconciliation', fn (array $deposit): bool => $deposit['cashReceived'] === 0.0 && $deposit['openingCashHeld'] === 2500.0 && $deposit['closingCashHeld'] === 2500.0)
+            ->assertViewHas('reportPeriod', fn (array $period): bool => $period['start']->format('Y-m-d H:i') === '2026-11-25 06:01');
+        $this->assertDatabaseCount('payment_entries', 1);
+        $this->assertSame('2500.00', $folio->fresh()->security_deposit);
+    }
+
+    public function test_cashier_deposit_page_requires_sign_in_and_the_cashier_role_and_shift_permission(): void
+    {
+        $this->get(route('guest-deposits.index'))->assertRedirect(route('login'));
+
+        $cashier = $this->cashier('Cashier without shift permission');
+        $cashier->revokePermissionTo('manage_shifts');
+        $this->actingAs($cashier)->get(route('guest-deposits.index'))->assertForbidden();
+
+        $cashier->givePermissionTo('manage_shifts');
+        $cashier->syncRoles(Role::findOrCreate('owner', 'web'));
+        $this->actingAs($cashier)->get(route('guest-deposits.index'))->assertForbidden();
+    }
+
+    public function test_cashier_deposit_page_handles_no_open_or_authorized_drawer(): void
+    {
+        $this->withoutVite();
+        $this->actingAs($this->cashier('Cashier without open drawer'));
+        $this->get(route('guest-deposits.index'))->assertOk()->assertViewHas('depositReconciliation', null)
+            ->assertSee('No guest deposits to hand over for this shift.');
+
+        $this->receiveRoom29Deposit();
+        config(['sedona.continuous_shift_enabled' => false]);
+        $this->actingAs($this->cashier('Cashier outside this drawer'));
+        $this->get(route('guest-deposits.index'))->assertOk()->assertViewHas('depositReconciliation', null)
+            ->assertDontSee('2,500.00');
+        $this->assertDatabaseCount('payment_entries', 1);
+    }
+
     public function test_pending_deposit_is_in_cash_collections_before_it_becomes_sales(): void
     {
         [$folio] = $this->receiveRoom29Deposit();

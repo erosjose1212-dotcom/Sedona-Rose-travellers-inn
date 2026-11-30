@@ -124,6 +124,7 @@ Route::middleware(['auth', 'auth.session', 'active_account'])->group(function ()
 
     // Shifts & Cash Drawer (Turnover, Cash Count & Shift Expenses)
     Route::middleware('permission:manage_shifts')->group(function () {
+        Route::get('/guest-deposits', [ShiftController::class, 'deposits'])->middleware('role:cashier|front_desk')->name('guest-deposits.index');
         Route::get('/shifts', [ShiftController::class, 'index'])->name('shifts.index');
         Route::get('/shifts/{shift}/remittance-slip', [ShiftController::class, 'showRemittanceSlip'])->name('shifts.remittance_slip');
         Route::post('/shifts/open', [ShiftController::class, 'openShift'])->name('shifts.open');

@@ -28,6 +28,24 @@ class ShiftController extends Controller
 {
     public function __construct(private FinancialSummaryService $financials, private ShiftAccessService $shiftAccess) {}
 
+    public function deposits(Request $request): View
+    {
+        $reportPeriod = $this->reportPeriod($request, false);
+        $activeShift = Shift::whereNull('closed_at')->latest()->first();
+        $depositReconciliation = null;
+        if ($activeShift && $request->user()->can('operate-shift', $activeShift)) {
+            $summary = $this->financials->operatorShift(
+                $activeShift,
+                $request->user(),
+                $reportPeriod['start']->setTimezone(config('app.timezone')),
+                $reportPeriod['end']->setTimezone(config('app.timezone')),
+            );
+            $depositReconciliation = $summary['depositReconciliation'];
+        }
+
+        return view('shifts.deposits', compact('reportPeriod', 'depositReconciliation'));
+    }
+
     public function index(Request $request): View
     {
         $propertyAccess = $request->user()->hasAnyRole(['admin', 'owner']) && $request->user()->can('view_all_shifts');

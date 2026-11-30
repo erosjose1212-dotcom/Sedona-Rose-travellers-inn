@@ -20,6 +20,7 @@
             ['label' => 'Reservations', 'route' => 'bookings.index', 'patterns' => ['bookings.*'], 'icon' => 'M8 2v4 M16 2v4 M3 10h18 M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2 M8 14h2 M14 14h2 M8 18h2'],
             ['label' => 'POS', 'route' => 'pos.index', 'patterns' => ['pos.*'], 'icon' => 'M3 3h2l3 12h11l2-9H6 M8 15l-1 3h13 M9 21h.01 M18 21h.01'],
             ['label' => 'Shifts & Drawer', 'route' => 'shifts.index', 'patterns' => ['shifts.*'], 'icon' => 'M3 7h18v13H3z M7 7V4h10v3 M3 12h18 M10 12v3h4v-3'],
+            ['label' => 'Guest Deposits', 'route' => 'guest-deposits.index', 'patterns' => ['guest-deposits.*'], 'icon' => 'M3 5h18v14H3z M3 9h18 M7 14h4 M16 14h1'],
             ['label' => 'Stock', 'route' => 'inventory.index', 'patterns' => ['inventory.*'], 'icon' => 'M12 3 3 8l9 5 9-5-9-5z M3 8v9l9 5 9-5V8 M12 13v9 M7 5.8l10 5.5'],
         ];
         $kitchenNavigation = [
@@ -42,6 +43,7 @@
             'receipts.index' => $operator?->can('manage_folios'),
             'pos.index' => $operator?->can('post_pos_sales'),
             'shifts.index' => $operator?->can('manage_shifts'),
+            'guest-deposits.index' => $operator?->hasAnyRole(['cashier', 'front_desk']) && $operator?->can('manage_shifts'),
             'inventory.index' => $operator?->hasAnyRole(['cashier', 'front_desk', 'admin', 'owner', 'manager']),
             'approvals.index' => $operator?->canAny(['manage_shifts', 'manage_folios', 'post_pos_sales']),
             'transactions.index' => $operator?->canAny(['record_payments', 'post_pos_sales']),

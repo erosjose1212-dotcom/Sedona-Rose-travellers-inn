@@ -60,7 +60,6 @@
                 <p class="mt-2 text-xs text-slate-600">Collections follow the payment time within the shift shown above. Net sales follow checkout time and include deposits applied to those bills, including deposits received in earlier shifts.</p>
                 <a class="mt-2 inline-block text-xs font-semibold underline" href="{{ route('shifts.index') }}">Review my shift payments and turnover slip</a>
             </section>
-            @include('shifts.partials.deposit-reconciliation', ['depositReconciliation' => $myShiftMoney['depositReconciliation']])
         @endif
     @endif
 
