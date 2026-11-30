@@ -111,8 +111,14 @@ class CheckInController extends Controller
         return $response;
     }
 
-    public function showCheckout(Request $request, Folio $folio, ShiftAccessService $shiftAccess): View
+    public function showCheckout(Request $request, Folio $folio, ShiftAccessService $shiftAccess): View|RedirectResponse
     {
+        if ($folio->status === 'checked_out') {
+            return redirect()->route('folios.receipt', $folio)->with('checkout_notice', 'This stay has already been settled. Showing its saved receipt. No new payment was recorded.');
+        }
+        if ($folio->status === 'voided') {
+            return redirect()->route('dashboard')->with('info', 'This stay was cancelled. There is no checkout payment to collect.');
+        }
         abort_unless($folio->isActive(), 409, 'This folio has already been settled.');
 
         return view('checkout.process', $this->viewData($folio) + [

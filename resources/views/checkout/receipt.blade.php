@@ -129,6 +129,9 @@
 </head>
 <body>
 
+    @if(session('checkout_notice'))
+        <p class="no-print" role="status" style="max-width: 72mm;">{{ session('checkout_notice') }}</p>
+    @endif
     <div class="no-print">
         @if(!$folio->isActive())
         <form method="POST" action="{{ route('folios.receipt.print', $folio) }}" style="display: inline;">

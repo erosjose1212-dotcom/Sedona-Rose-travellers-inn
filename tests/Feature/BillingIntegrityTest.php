@@ -267,6 +267,44 @@ class BillingIntegrityTest extends TestCase
         $this->assertDatabaseCount('payment_entries', 1);
     }
 
+    public function test_old_checkout_link_opens_saved_receipt_without_changing_payments_or_new_occupant(): void
+    {
+        $folio = $this->folio();
+        $this->post(route('folios.deposit.collect', $folio), ['operation_key' => (string) Str::uuid(), 'amount' => 500, 'payment_method' => 'cash'])->assertSessionHasNoErrors();
+        $this->post(route('checkout.submit', $folio), ['operation_key' => (string) Str::uuid(), 'cash_tendered' => 0, 'apply_deposit' => true])->assertSessionHasNoErrors();
+        $saved = $folio->fresh()->getAttributes();
+        $payments = PaymentEntry::all()->toArray();
+        $this->room->refresh()->update(['status' => 'occupied']);
+        $nextGuest = $this->folio(['room_charge' => 790]);
+        Shift::firstOrFail()->update(['closed_at' => now()]);
+
+        $this->get(route('checkout.process', $folio))->assertRedirect(route('folios.receipt', $folio))
+            ->assertSessionHas('checkout_notice', 'This stay has already been settled. Showing its saved receipt. No new payment was recorded.');
+        $this->get(route('folios.receipt', $folio))->assertOk()->assertSee('Showing its saved receipt.')
+            ->assertSee('class="no-print" role="status"', false)
+            ->assertViewHas('folio', fn (Folio $receipt): bool => $receipt->id === $folio->id)
+            ->assertViewHas('grossTotal', 395.0)->assertViewHas('remainingDeposit', 105.0);
+
+        $this->assertSame($saved, $folio->fresh()->getAttributes());
+        $this->assertSame($payments, PaymentEntry::all()->toArray());
+        $this->assertSame('active', $nextGuest->fresh()->status);
+        $this->assertSame('occupied', $this->room->fresh()->status);
+        $this->assertDatabaseCount('payment_entries', 2);
+    }
+
+    public function test_old_checkout_link_for_cancelled_stay_returns_to_front_desk_without_issuing_receipt(): void
+    {
+        $folio = $this->folio(['status' => 'voided', 'checked_out_at' => now(), 'room_charge' => 0, 'gross_total' => 0, 'net_total' => 0]);
+        $saved = $folio->fresh()->getAttributes();
+
+        $this->get(route('checkout.process', $folio))->assertRedirect(route('dashboard'))
+            ->assertSessionHas('info', 'This stay was cancelled. There is no checkout payment to collect.');
+
+        $this->assertSame($saved, $folio->fresh()->getAttributes());
+        $this->assertNull($folio->fresh()->receipt_number);
+        $this->assertDatabaseCount('payment_entries', 0);
+    }
+
     public function test_rejected_checkout_shows_the_payment_error_and_retains_entered_tenders(): void
     {
         $folio = $this->folio(['room_charge' => 695, 'pos_items' => [['name' => 'Drink', 'qty' => 1, 'price' => 90, 'subtotal' => 90]]]);
