@@ -147,13 +147,13 @@
                                 @endif
                             </td>
                             <td>
-                                <button type="button" 
-                                    onclick="openStockModal(this.dataset.itemId, this.dataset.itemName, this.dataset.stockQuantity)" data-item-id="{{ $item->id }}" data-item-name="{{ $item->name }}" data-stock-quantity="{{ $item->stock_quantity ?? 0 }}"
+                                <a href="{{ route('inventory.stock', $item) }}"
+                                    onclick="openStockModal(this.dataset.itemId, this.dataset.itemName, this.dataset.stockQuantity); return false;" data-item-id="{{ $item->id }}" data-item-name="{{ $item->name }}" data-stock-quantity="{{ $item->stock_quantity ?? 0 }}"
                                     class="px-2.5 py-1 bg-slate-800 hover:bg-black text-white text-[10px] font-bold rounded shadow-sm">
                                     + Add Stock
-                                </button>
+                                </a>
                                 @if($canAdjustStock)
-                                    <button type="button" onclick="openStockModal(this.dataset.itemId, this.dataset.itemName, this.dataset.stockQuantity, 'adjustment')" data-item-id="{{ $item->id }}" data-item-name="{{ $item->name }}" data-stock-quantity="{{ $item->stock_quantity ?? 0 }}" class="btn-addon">Edit Stock</button>
+                                    <a href="{{ route('inventory.stock', ['item' => $item, 'mode' => 'adjustment']) }}" onclick="openStockModal(this.dataset.itemId, this.dataset.itemName, this.dataset.stockQuantity, 'adjustment'); return false;" data-item-id="{{ $item->id }}" data-item-name="{{ $item->name }}" data-stock-quantity="{{ $item->stock_quantity ?? 0 }}" class="btn-addon">Edit Stock</a>
                                     @unless($item->is_tracked)
                                         <details>
                                             <summary>Enable stock tracking</summary>

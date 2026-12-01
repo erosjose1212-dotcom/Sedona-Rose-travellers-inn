@@ -141,6 +141,7 @@ Route::middleware(['auth', 'auth.session', 'active_account'])->group(function ()
     Route::middleware(['role:cashier|front_desk|admin|owner|manager'])->group(function () {
         Route::get('/inventory', [InventoryController::class, 'index'])->name('inventory.index');
         Route::post('/inventory/recount', [InventoryController::class, 'batchRecount'])->name('inventory.recount');
+        Route::get('/inventory/{item}/stock', [InventoryController::class, 'showStockForm'])->name('inventory.stock');
         Route::post('/inventory/{item}/stock', [InventoryController::class, 'updateStock'])->name('inventory.update-stock');
         Route::post('/inventory/{item}/enable-tracking', [InventoryController::class, 'enableTracking'])->name('inventory.enable-tracking');
         Route::get('/inventory/export-csv', [InventoryController::class, 'exportCsv'])->name('inventory.export-csv');

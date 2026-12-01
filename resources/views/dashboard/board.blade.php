@@ -245,7 +245,7 @@
                         <div class="mt-2 pt-2 border-t border-indigo-200/70 flex items-center justify-between">
                             <span class="text-[10px] font-mono font-bold text-indigo-700 uppercase">🧑‍🍳 Staff</span>
                             @php $staffFolio = $folio ?? $room->getOrCreateStaffFolio(); @endphp
-                            <button onclick="openAddOnModal({{ $staffFolio->id }}, '{{ $room->number }} (Staff Quarters)')" class="text-[10px] font-bold text-indigo-700 bg-indigo-100 border border-indigo-200 rounded-full px-2 py-0.5">Quarters</button>
+                            <a href="{{ route('folios.orders.index', $staffFolio) }}" onclick="openAddOnModal({{ $staffFolio->id }}, '{{ $room->number }} (Staff Quarters)'); return false;" class="text-[10px] font-bold text-indigo-700 bg-indigo-100 border border-indigo-200 rounded-full px-2 py-0.5">Quarters</a>
                         </div>
                     </div>
                 @elseif($room->status === 'occupied' && $folio)

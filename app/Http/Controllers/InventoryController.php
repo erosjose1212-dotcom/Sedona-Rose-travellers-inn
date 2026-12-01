@@ -67,6 +67,16 @@ class InventoryController extends Controller
         ));
     }
 
+    public function showStockForm(Request $request, PosItem $item): View
+    {
+        abort_if($item->is_retired, 404);
+        $validated = $request->validate(['mode' => 'nullable|in:restock,adjustment']);
+        $mode = $validated['mode'] ?? 'restock';
+        abort_unless($mode === 'restock' || $request->user()->hasAnyRole(['admin', 'owner']), 403);
+
+        return view('inventory.stock', compact('item', 'mode'));
+    }
+
     /**
      * Update individual item stock quantity (Restock / Adjustment).
      */
