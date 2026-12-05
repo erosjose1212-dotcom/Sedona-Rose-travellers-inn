@@ -185,6 +185,10 @@ class DiscountService
 
         $rates = ($schedule ?? self::rates())[$lookupCategory][$normTier] ?? [];
 
+        if (in_array($normDur, ['4h', '6h'], true)) {
+            return $rates[$normDur] ?? self::RATES[$lookupCategory][$normTier][$normDur];
+        }
+
         return $rates[$normDur] ?? ($normDur === 'promo' ? ($rates['3h'] ?? 0.00) : 0.00);
     }
 

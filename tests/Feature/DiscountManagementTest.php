@@ -126,6 +126,34 @@ class DiscountManagementTest extends TestCase
             ->assertViewHas('folioDiscountOptions', fn (array $options): bool => $options[$active->id]['SENIOR'] === 79.0 && $options[$future->id]['SENIOR'] === 90.5);
     }
 
+    #[TestWith(['4h', 105.0])]
+    #[TestWith(['6h', 158.0])]
+    public function test_legacy_stay_offers_missing_package_discounts_and_preserves_explicit_zero(string $tier, float $expected): void
+    {
+        $room = Room::where('type', 'Classic Room')->where('status', 'available')->firstOrFail();
+        $this->actingAs($this->cashier)->post(route('checkin.store'), [
+            'room_id' => $room->id, 'headcount' => 1, 'rate_tier' => $tier,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $folio = Folio::where('room_id', $room->id)->where('status', 'active')->sole();
+        Shift::create(['opened_by' => $this->cashier->id, 'opened_at' => now(), 'shift_date' => today(), 'shift_type' => 'day']);
+        $schedule = $folio->discount_schedule;
+        unset($schedule['SENIOR']['CLASSIC'][$tier]);
+        $schedule['DC']['CLASSIC'][$tier] = 0;
+        $folio->update(['discount_schedule' => $schedule]);
+
+        $this->get(route('checkout.process', $folio))->assertOk()->assertViewHas('discountOptions', [
+            'SENIOR' => $expected, 'PWD' => $expected, 'DC' => 0.0,
+        ]);
+        $this->post(route('folios.discount', $folio), [
+            'discount_type' => 'pwd', 'discount_id_ref' => 'QA-PWD',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->post(route('checkout.submit', $folio), [
+            'operation_key' => (string) Str::uuid(), 'payment_method' => 'cash', 'cash_tendered' => 3000,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame($expected, (float) $folio->fresh()->discount_amount);
+        $this->get(route('folios.receipt', $folio))->assertOk()->assertViewHas('totalDiscount', $expected);
+    }
+
     public function test_upgrade_snapshots_existing_active_guests_before_defaults_can_change(): void
     {
         $folio = $this->checkIn('6', true);
