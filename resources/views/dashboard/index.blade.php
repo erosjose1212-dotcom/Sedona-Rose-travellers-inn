@@ -129,7 +129,7 @@
                                         <td class="space-y-1">
                                             <span class="px-2 py-0.5 bg-indigo-700 text-white text-[10px] font-bold rounded">Staff</span>
                                             @php $staffFolio = $room->activeFolio ?? $room->getOrCreateStaffFolio(); @endphp
-                                            <a href="{{ route('folios.orders.index', $staffFolio) }}" onclick="openAddOnModal({{ $staffFolio->id }}, '{{ $room->number }} (Staff Quarters)'); return false;" class="px-2 py-0.5 bg-[#0284c7] hover:bg-[#0369a1] text-white text-[10px] font-bold rounded shadow-sm">
+                                            <a href="{{ route('folios.orders.index', $staffFolio, false) }}" onclick="openAddOnModal({{ $staffFolio->id }}, '{{ $room->number }} (Staff Quarters)'); return false;" class="px-2 py-0.5 bg-[#0284c7] hover:bg-[#0369a1] text-white text-[10px] font-bold rounded shadow-sm">
                                                 + Add On
                                             </a>
                                         </td>
@@ -215,9 +215,9 @@
                                                     <button onclick="openXtendModal({{ $folio->id }}, '{{ $room->number }}')" class="btn-xtend font-bold">{{ $folio->isOpenTime() ? 'Convert Package' : 'Extend' }}</button>
                                                 <button onclick="openDiscountModal(this.dataset.folioId, this.dataset.roomNumber, this.dataset.roomType, this.dataset.rateTier, this.dataset.discountType, this.dataset.discountRef)" data-folio-id="{{ $folio->id }}" data-room-number="{{ $room->number }}" data-room-type="{{ $room->type }}" data-rate-tier="{{ $folio->rate_tier }}" data-discount-type="{{ $folio->discount_type ?? 'NONE' }}" data-discount-ref="{{ $folio->discount_id_ref ?? '' }}" class="btn-discount font-bold">Discount</button>
                                                 <button onclick="openTransferModal({{ $folio->id }}, '{{ $room->number }}')" class="btn-transfer font-bold">Transfer</button>
-                                                <a href="{{ route('folios.orders.index', $folio) }}" onclick="openAddOnModal({{ $folio->id }}, '{{ $room->number }}'); return false;" class="btn-addon font-bold">Add On</a>
+                                                <a href="{{ route('folios.orders.index', $folio, false) }}" onclick="openAddOnModal({{ $folio->id }}, '{{ $room->number }}'); return false;" class="btn-addon font-bold">Add On</a>
                                                 <a href="{{ route('folios.orderslip', $folio->id) }}" target="_blank" class="btn-orderslip font-bold">Order Slip</a>
-                                                <a href="{{ route('folios.orders.index', ['folio' => $folio, 'show_previous' => 1]) }}" onclick="openAddOnModal(this.dataset.folioId, this.dataset.roomNumber); return false;" data-folio-id="{{ $folio->id }}" data-room-number="{{ $room->number }}" class="btn-xorder font-bold">X Order</a>
+                                                <a href="{{ route('folios.orders.index', ['folio' => $folio, 'show_previous' => 1], false) }}" onclick="openAddOnModal(this.dataset.folioId, this.dataset.roomNumber, true); return false;" data-folio-id="{{ $folio->id }}" data-room-number="{{ $room->number }}" class="btn-xorder font-bold">X Order</a>
                                                 <button onclick="openForceCheckoutModal({{ $folio->id }}, '{{ $room->number }}', '{{ number_format($folio->net_total, 2) }}')" class="btn-force font-bold" title="Force Checkout Request">Force</button>
                                             </div>
                                         </td>

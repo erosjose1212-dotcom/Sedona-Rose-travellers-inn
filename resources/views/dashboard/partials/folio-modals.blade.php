@@ -273,8 +273,10 @@
 <dialog id="guestOrdersDialog" aria-labelledby="guestOrdersDialogTitle" class="w-[min(96vw,64rem)] max-w-none p-0 border-0 rounded-lg shadow-2xl backdrop:bg-black/60">
     <div class="flex items-center justify-between gap-3 border-t-4 border-[#421A2B] border-b p-4">
         <h3 id="guestOrdersDialogTitle" class="font-bold text-[#421A2B] text-sm">ADD-ONS</h3>
+        <a id="guestOrdersFullPageLink" href="#" class="text-sm font-bold underline">Open full page</a>
         <button type="button" onclick="document.getElementById('guestOrdersDialog').close()" aria-label="Close add-ons" class="text-slate-500 hover:text-black font-bold text-xl">&times;</button>
     </div>
+    <p class="px-4 py-2 text-xs text-slate-600">If orders do not appear below, choose Open full page.</p>
     <iframe id="guestOrdersFrame" title="Add-ons and previous orders" class="w-full h-[75vh] min-h-80 border-0"></iframe>
 </dialog>
 <script>
@@ -448,11 +450,12 @@
     }
 
     let guestOrdersChanged = false;
-    function openAddOnModal(folioId, roomNumber) {
-        const url = {{ \Illuminate\Support\Js::from(route('folios.orders.index', ['folio' => '__FOLIO__'])) }};
+    function openAddOnModal(folioId, roomNumber, showPrevious = false) {
+        const url = {{ \Illuminate\Support\Js::from(route('folios.orders.index', ['folio' => '__FOLIO__'], false)) }};
         guestOrdersChanged = false;
-        document.getElementById('guestOrdersDialogTitle').textContent = `ADD-ONS — Room ${roomNumber}`;
-        document.getElementById('guestOrdersFrame').src = url.replace('__FOLIO__', encodeURIComponent(folioId)) + '?panel=1';
+        document.getElementById('guestOrdersDialogTitle').textContent = `${showPrevious ? 'X ORDER / PREVIOUS ORDERS' : 'ADD-ONS'} — Room ${roomNumber}`;
+        document.getElementById('guestOrdersFullPageLink').href = url.replace('__FOLIO__', encodeURIComponent(folioId)) + (showPrevious ? '?show_previous=1' : '');
+        document.getElementById('guestOrdersFrame').src = url.replace('__FOLIO__', encodeURIComponent(folioId)) + '?panel=1' + (showPrevious ? '&show_previous=1' : '');
         document.getElementById('guestOrdersDialog').showModal();
     }
     window.addEventListener('message', event => {

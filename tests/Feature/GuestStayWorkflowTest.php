@@ -144,6 +144,48 @@ class GuestStayWorkflowTest extends TestCase
         $this->assertSame([], $folio->fresh()->pos_items);
     }
 
+    public function test_x_order_opens_history_while_add_on_keeps_it_collapsed(): void
+    {
+        $actor = $this->actor();
+        $folio = $this->folio($actor);
+        $this->actingAs($actor);
+
+        foreach ([false, true] as $showPrevious) {
+            $response = $this->get(route('folios.orders.index', [
+                'folio' => $folio, 'panel' => 1, 'show_previous' => (int) $showPrevious,
+            ]))->assertOk();
+            $document = new \DOMDocument;
+            @$document->loadHTML($response->getContent());
+            $history = (new \DOMXPath($document))->query('//details[@id="previousGuestOrders"]')->item(0);
+
+            $this->assertNotNull($history);
+            $this->assertSame($showPrevious, $history->hasAttribute('open'));
+        }
+    }
+
+    public function test_orders_panel_uses_relative_navigation_behind_an_https_proxy(): void
+    {
+        $actor = $this->actor();
+        $this->folio($actor);
+        $response = $this->actingAs($actor)->withHeaders(['X-Forwarded-Proto' => 'https'])
+            ->get(route('dashboard'))->assertOk();
+        preg_match('/const url = ([^\r\n]+);/', $response->getContent(), $match);
+        $this->assertNotEmpty($match);
+        $this->assertStringNotContainsString('http:', $match[1]);
+        $this->assertStringNotContainsString('https:', $match[1]);
+        $this->assertStringContainsString('/folios/__FOLIO__/orders', str_replace('\\/', '/', $match[1]));
+
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+        $fallback = $xpath->query('//dialog[@id="guestOrdersDialog"]//a[@id="guestOrdersFullPageLink"]')->item(0);
+        $this->assertNotNull($fallback);
+        $this->assertSame('Open full page', trim($fallback->textContent));
+        foreach ($xpath->query('//a[contains(@class,"btn-xorder") or contains(@class,"btn-addon")]') as $link) {
+            $this->assertStringStartsWith('/folios/', $link->getAttribute('href'));
+        }
+    }
+
     public function test_order_history_follows_the_stay_after_transfer_and_keeps_legacy_addons(): void
     {
         $actor = $this->actor();

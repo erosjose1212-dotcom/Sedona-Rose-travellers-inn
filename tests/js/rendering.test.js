@@ -41,6 +41,47 @@ function descendants(element) {
     return [element, ...element.children.flatMap(descendants)];
 }
 
+test('X Order opens previous orders while Add On opens the new order panel', () => {
+    const dashboard = readFileSync(new URL('../../resources/views/dashboard/index.blade.php', import.meta.url), 'utf8');
+    const blade = readFileSync(new URL('../../resources/views/dashboard/partials/folio-modals.blade.php', import.meta.url), 'utf8');
+    const source = blade.slice(blade.indexOf('let guestOrdersChanged ='), blade.indexOf('function openForceCheckoutModal('))
+        .replace(/\{\{[^]*?\}\}/g, JSON.stringify('/folios/__FOLIO__/orders'));
+    const document = documentWith(['guestOrdersDialogTitle', 'guestOrdersFrame', 'guestOrdersDialog', 'guestOrdersFullPageLink']);
+    const dialog = document.elements.guestOrdersDialog;
+    dialog.showModal = () => { dialog.open = true; };
+    dialog.close = () => { dialog.open = false; dialog.listeners.close(); };
+    const frame = document.elements.guestOrdersFrame;
+    frame.contentWindow = {};
+    frame.removeAttribute = () => { frame.src = ''; };
+    const listeners = {};
+    let reloads = 0;
+    const window = { location: { origin: 'http://localhost', reload() { reloads++; } }, addEventListener(event, callback) { listeners[event] = callback; } };
+    const context = { document, window, encodeURIComponent };
+    runInNewContext(source, context);
+    context.openAddOnModal('7', '7');
+    assert.equal(frame.src, '/folios/7/orders?panel=1');
+    assert.equal(document.elements.guestOrdersFullPageLink.href, '/folios/7/orders');
+    assert.equal(dialog.open, true);
+    dialog.close();
+    assert.equal(reloads, 0);
+    const xOrderLink = dashboard.split('\n').find(line => line.includes('class="btn-xorder'));
+    const xOrderHandler = xOrderLink.match(/onclick="([^"]+)"/)[1];
+    const result = runInNewContext(`(function () { ${xOrderHandler} }).call({ dataset: { folioId: '7', roomNumber: '7' } })`, context);
+    assert.equal(result, false);
+    assert.equal(frame.src, '/folios/7/orders?panel=1&show_previous=1');
+    assert.equal(document.elements.guestOrdersFullPageLink.href, '/folios/7/orders?show_previous=1');
+    assert.match(document.elements.guestOrdersDialogTitle.textContent, /X ORDER/);
+    listeners.message({ origin: 'http://untrusted.test', source: frame.contentWindow, data: { type: 'sedona:guest-orders-updated' } });
+    dialog.close();
+    assert.equal(reloads, 0);
+    context.openAddOnModal('7', '7');
+    listeners.message({ origin: window.location.origin, source: frame.contentWindow, data: { type: 'sedona:guest-orders-updated' } });
+    listeners.message({ origin: window.location.origin, source: frame.contentWindow, data: { type: 'sedona:guest-orders-close' } });
+    assert.equal(dialog.open, false);
+    assert.equal(frame.src, '');
+    assert.equal(reloads, 1);
+});
+
 test('stock delivery preview adds units and admin recount mode replaces the total explicitly', () => {
     const blade = readFileSync(new URL('../../resources/views/inventory/index.blade.php', import.meta.url), 'utf8');
     const source = blade.slice(blade.indexOf('function openStockModal('), blade.indexOf('</script>', blade.indexOf('function openStockModal(')));
