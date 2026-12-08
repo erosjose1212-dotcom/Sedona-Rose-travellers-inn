@@ -127,6 +127,15 @@ class CheckInController extends Controller
         ]);
     }
 
+    public function showCharges(Folio $folio): JsonResponse
+    {
+        abort_unless($folio->isActive(), 409, 'This stay has ended. Reopen its saved receipt from Front Desk.');
+        $bill = app(BillingService::class)->calculate($folio);
+
+        return response()->json(['folio_id' => $folio->id, 'items' => $bill['addOnItems'], 'total' => $bill['addOnsTotal']])
+            ->header('Cache-Control', 'no-store, private');
+    }
+
     public function processCheckout(Request $request, Folio $folio): RedirectResponse
     {
         $data = $request->validate($this->draftRules());
@@ -177,6 +186,22 @@ class CheckInController extends Controller
         });
 
         return redirect()->route('dashboard')->with('success', 'Guest checked out and payment recorded.')->with('settled_folio_id', $folio->id);
+    }
+
+    public function showExtendStay(Folio $folio): View|RedirectResponse
+    {
+        if (! $folio->isActive()) {
+            return redirect()->route('dashboard')->with('info', 'This stay has already ended. Reopen the current room from Front Desk.');
+        }
+        $folio->load(['room', 'guest']);
+        $conversions = collect(['12h', '24h'])->filter(fn (string $tier): bool => $this->stayRates->canConvert($folio, $tier))
+            ->mapWithKeys(fn (string $tier): array => [$tier => [
+                'rate' => $folio->room->getRateForTier($tier),
+                'checkout' => $folio->room->getCheckoutForTier($tier, $folio->checked_in_at),
+            ]])->all();
+
+        return view('checkout.extend', ['folio' => $folio, 'conversions' => $conversions,
+            'hourRate' => (float) ($folio->extra_hour_rate ?? 130)]);
     }
 
     public function extendStay(Request $request, Folio $folio): RedirectResponse

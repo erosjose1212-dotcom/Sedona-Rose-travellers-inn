@@ -84,8 +84,8 @@ class CashierStockRestockTest extends TestCase
         $this->actingAs($actor)->post(route('checkin.store'), ['operation_key' => (string) Str::uuid(), 'room_id' => $room->id, 'rate_tier' => '3h', 'headcount' => 2])->assertSessionHasNoErrors();
         $folio = Folio::where('room_id', $room->id)->sole();
 
-        $this->get(route('dashboard'))->assertOk()->assertSee('href="'.route('folios.orders.index', $folio).'"', false)
-            ->assertSee('href="'.route('folios.orders.index', ['folio' => $folio, 'show_previous' => 1]).'"', false);
+        $this->get(route('dashboard'))->assertOk()->assertSee('href="'.route('folios.orders.index', $folio, false).'"', false)
+            ->assertSee('href="'.route('folios.orders.index', ['folio' => $folio, 'show_previous' => 1], false).'"', false);
         $this->get(route('folios.orders.index', $folio))->assertOk()->assertSee('Submit add-ons once');
         $this->assertDatabaseCount('orders', 0);
         $this->assertDatabaseCount('payment_entries', 0);

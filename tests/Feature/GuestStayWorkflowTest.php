@@ -137,7 +137,7 @@ class GuestStayWorkflowTest extends TestCase
 
         $this->actingAs($actor)->post(route('folios.addon', $folio), ['operation_key' => (string) Str::uuid(), 'items' => [
             ['id' => $first->id, 'qty' => 1], ['id' => $second->id, 'qty' => 1],
-        ]])->assertSessionHas('error');
+        ]])->assertSessionHas('error')->assertSessionMissing('addon_saved_folio_id');
 
         $this->assertDatabaseCount('orders', 0);
         $this->assertSame(10, $first->fresh()->stock_quantity);
@@ -313,6 +313,76 @@ class GuestStayWorkflowTest extends TestCase
         $folio->update(['status' => 'checked_out']);
         $this->post('/folios/'.$folio->id.'/convert', ['operation_key' => (string) Str::uuid(), 'rate_tier' => '12h', 'reason' => 'Longer stay'])->assertConflict();
         $this->assertSame('3h', $folio->fresh()->rate_tier);
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function test_saved_addons_open_the_updated_bill_without_reposting(bool $panel): void
+    {
+        $actor = $this->actor();
+        $folio = $this->folio($actor);
+        $item = $this->item('Immediate Water', 25);
+        $payload = ['operation_key' => (string) Str::uuid(), 'pos_item_id' => $item->id, 'quantity' => 2, 'panel' => $panel];
+
+        $response = $this->actingAs($actor)->post(route('folios.addon', $folio), $payload);
+
+        $response->assertSessionHasNoErrors()->assertSessionHas('addon_saved_folio_id', $folio->id)
+            ->assertRedirect($panel ? route('folios.orders.index', ['folio' => $folio, 'panel' => 1]) : route('checkout.process', $folio));
+        if ($panel) {
+            $this->get($response->headers->get('Location'))->assertSee('sedona:guest-addons-saved', false);
+        }
+        $this->post(route('folios.addon', $folio), $payload)->assertSessionHasNoErrors();
+        $this->get(route('checkout.process', $folio))->assertSee('Immediate Water')->assertViewHas('addOnsTotal', 50);
+        $this->assertDatabaseCount('orders', 1);
+        $this->assertSame(8, $item->fresh()->stock_quantity);
+        $this->assertSame('445.00', $folio->fresh()->net_total);
+    }
+
+    public function test_staff_addons_keep_order_history_instead_of_opening_guest_checkout(): void
+    {
+        $actor = $this->actor();
+        $folio = $this->folio($actor);
+        $folio->room->update(['is_staff_quarters' => true]);
+        $item = $this->item('Staff Water', 25);
+
+        $this->actingAs($actor)->post(route('folios.addon', $folio), ['operation_key' => (string) Str::uuid(),
+            'pos_item_id' => $item->id, 'quantity' => 1])->assertSessionHasNoErrors()
+            ->assertRedirect(route('folios.orders.index', $folio))->assertSessionMissing('addon_saved_folio_id');
+
+        $this->assertSame('25.00', $folio->fresh()->pos_total);
+    }
+
+    public function test_open_bill_can_read_current_addon_charges_without_changing_financial_facts(): void
+    {
+        $actor = $this->actor();
+        $folio = $this->folio($actor);
+        $item = $this->item('Immediate Water', 25);
+        $url = '/folios/'.$folio->id.'/charges';
+        $this->actingAs($actor)->getJson($url)->assertOk()->assertJsonPath('total', 0);
+        $this->post(route('folios.addon', $folio), ['operation_key' => (string) Str::uuid(), 'pos_item_id' => $item->id, 'quantity' => 2]);
+        $before = $folio->fresh()->getAttributes();
+
+        $response = $this->getJson($url);
+
+        $response->assertOk()->assertJsonPath('folio_id', $folio->id)->assertJsonPath('total', 50)
+            ->assertJsonPath('items.0.name', 'Immediate Water')->assertJsonPath('items.0.qty', 2);
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+        $this->assertSame($before, $folio->fresh()->getAttributes());
+        $this->assertDatabaseCount('orders', 1);
+        $this->assertDatabaseCount('payment_entries', 0);
+    }
+
+    public function test_live_charges_deny_guests_unprivileged_users_and_ended_stays(): void
+    {
+        $actor = $this->actor();
+        $folio = $this->folio($actor);
+        $url = '/folios/'.$folio->id.'/charges';
+
+        $this->getJson($url)->assertUnauthorized();
+        $this->actingAs(User::factory()->create())->getJson($url)->assertForbidden();
+        $folio->update(['status' => 'checked_out']);
+        $this->actingAs($actor)->getJson($url)->assertConflict();
+        $this->getJson('/folios/999999/charges')->assertNotFound();
     }
 
     private function actor(string $role = 'cashier'): User

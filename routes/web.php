@@ -71,6 +71,7 @@ Route::middleware(['auth', 'auth.session', 'active_account'])->group(function ()
 
         // Exact Process Checkout Screen (Matching old HMS)
         Route::get('/checkout/{folio}', [CheckInController::class, 'showCheckout'])->name('checkout.process');
+        Route::get('/folios/{folio}/charges', [CheckInController::class, 'showCharges'])->name('folios.charges');
         Route::post('/checkout/{folio}/check-in-time', [AdminCheckInTimeController::class, 'updateFromCheckout'])->name('checkout.check-in-time');
         Route::post('/checkout/{folio}', [CheckInController::class, 'processCheckout'])->middleware('permission:record_payments')->name('checkout.submit');
 
@@ -90,6 +91,7 @@ Route::middleware(['auth', 'auth.session', 'active_account'])->group(function ()
         Route::get('/folios/{folio}/order-slip', [PosController::class, 'showOrderSlip'])->name('folios.orderslip');
 
         // Extend Stay, Discount, Add-Ons, Room Transfer, Force Checkout
+        Route::get('/folios/{folio}/extend', [CheckInController::class, 'showExtendStay'])->name('folios.extend.show');
         Route::post('/folios/{folio}/extend', [CheckInController::class, 'extendStay'])->name('folios.extend');
         Route::get('/folios/{folio}/extension-correction', [CheckInController::class, 'showExtensionCorrection'])->name('folios.extension.preview');
         Route::post('/folios/{folio}/extension-correction', [CheckInController::class, 'correctExtension'])->name('folios.extension.correct');

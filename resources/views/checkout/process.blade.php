@@ -258,6 +258,7 @@
                 <!-- LEFT COLUMN: ADD ONS & ITEMIZED CHARGES -->
                 <div>
                     <div class="section-bar-grey">ROOM SERVICE, EXTENSION &amp; ADD ON CHARGES</div>
+                    <p id="addOnRefreshStatus" role="status" aria-live="polite" class="text-xs text-slate-600 my-1"></p>
 
                     <div class="border border-slate-300 mb-2 overflow-x-auto max-h-60 overflow-y-auto">
                         <table class="w-full text-xs text-left">
@@ -296,6 +297,8 @@
                                     <td class="p-1.5 text-right font-mono font-bold text-purple-800" id="tdExcessHoursAmount">{{ number_format($excessHours * ($hourRate ?? 130), 2) }}</td>
                                 </tr>
 
+                            </tbody>
+                            <tbody id="addOnChargeRows">
                                 <!-- POS / Kitchen / Amenity Items -->
                                 @forelse($addOnItems as $addOn)
                                     <tr class="border-b hover:bg-slate-50">
@@ -649,6 +652,63 @@
         updateCalculations();
     }
 
+    let refreshingAddOnCharges = false;
+    let addOnChargeSnapshot = JSON.stringify(@json($addOnItems));
+    async function refreshAddOnCharges() {
+        if (refreshingAddOnCharges || settlementSubmitting || document.hidden) return;
+        refreshingAddOnCharges = true;
+        const status = document.getElementById('addOnRefreshStatus');
+        try {
+            const response = await fetch("{{ route('folios.charges', $folio, false) }}", {
+                headers: { 'Accept': 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(8000)
+            });
+            if (!response.ok) throw new Error('Charges unavailable');
+            const data = await response.json();
+            if (settlementSubmitting) return;
+            if (data.folio_id !== {{ (int) $folio->id }} || !Array.isArray(data.items) || !Number.isFinite(data.total) || data.total < 0) {
+                throw new Error('Invalid charges');
+            }
+            const snapshot = JSON.stringify(data.items);
+            if (snapshot !== addOnChargeSnapshot || data.total !== addOnsTotal) {
+                const rows = data.items.map(item => {
+                    const row = document.createElement('tr');
+                    row.className = 'border-b hover:bg-slate-50';
+                    [String(item.name), String(item.qty), Number(item.price).toFixed(2), Number(item.amount).toFixed(2)].forEach((value, index) => {
+                        const cell = document.createElement('td');
+                        cell.className = index === 0 ? 'p-1.5 border-r font-medium' : index === 1 ? 'p-1.5 border-r text-center font-mono' : 'p-1.5 text-right font-mono';
+                        cell.textContent = value;
+                        row.appendChild(cell);
+                    });
+                    return row;
+                });
+                if (rows.length === 0) {
+                    const row = document.createElement('tr');
+                    const cell = document.createElement('td');
+                    cell.colSpan = 4;
+                    cell.className = 'p-3 text-slate-400 text-center text-xs';
+                    cell.textContent = 'No food, drink, or amenity add-ons billed to this folio.';
+                    row.appendChild(cell);
+                    rows.push(row);
+                }
+                document.getElementById('addOnChargeRows').replaceChildren(...rows);
+                addOnsTotal = data.total;
+                addOnChargeSnapshot = snapshot;
+                document.getElementById('inpAddOnsTotal').value = `₱${addOnsTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+                const priorInitializing = initializingSettlement;
+                const priorEstimate = updatingStayEstimate;
+                initializingSettlement = true;
+                updatingStayEstimate = true;
+                try { recalcGrossAndSettlement(); }
+                finally { initializingSettlement = priorInitializing; updatingStayEstimate = priorEstimate; }
+            }
+            status.textContent = 'Add-on charges are up to date.';
+        } catch (error) {
+            status.textContent = 'Charges could not refresh. They will retry automatically; check the bill before settling.';
+        } finally {
+            refreshingAddOnCharges = false;
+        }
+    }
+
     function onApplyDepositToggle(checked) {
         applyDeposit = !!checked;
         const lbl = document.getElementById('lblApplyDeposit');
@@ -931,6 +991,11 @@
     setInterval(() => {
         if (!settlementSubmitting) onCheckInTimeChange(document.getElementById('inpCheckInTime').value);
     }, 1000);
+    setInterval(() => refreshAddOnCharges(), 5000);
+    window.addEventListener('focus', () => refreshAddOnCharges());
+    window.addEventListener('pageshow', () => refreshAddOnCharges());
+    window.addEventListener('online', () => refreshAddOnCharges());
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshAddOnCharges(); });
     document.getElementById('checkoutCheckInTimeForm')?.addEventListener('submit', async function (event) {
         event.preventDefault();
         if (settlementSubmitting) return;

@@ -725,7 +725,9 @@ class SedonaAudioEngine {
                     button.addEventListener('click', action);
                 };
                 if (room.folioId) {
-                    addButton(room.isOpenTime ? 'Convert Package' : '+ Xtend', 'px-2.5 py-1 bg-sky-600 hover:bg-sky-700 text-white font-black text-[11px] rounded shadow-sm', 'Change Stay Package', () => window.openXtendModal(room.folioId, room.roomNumber));
+                    const extend = appendText(actions, 'a', 'px-2.5 py-1 bg-sky-600 hover:bg-sky-700 text-white font-black text-[11px] rounded shadow-sm', room.isOpenTime ? 'Convert Package' : '+ Xtend');
+                    extend.href = `/folios/${encodeURIComponent(room.folioId)}/extend`;
+                    extend.title = 'Change Stay Package';
                 }
                 if (!room.isOpenTime) addButton('Snooze 5m', 'px-2 py-1 bg-amber-600 hover:bg-amber-700 text-white font-bold text-[10px] rounded shadow-sm', 'Snooze for 5 minutes', () => this.snoozeRoom(room.roomId, 5));
                 addButton(room.isOpenTime ? 'Acknowledge' : 'Silence', 'px-2 py-1 bg-slate-600 hover:bg-slate-700 text-white font-bold text-[10px] rounded shadow-sm', 'Acknowledge this alarm stage', () => this.silenceStage(room.roomId, room.checkoutTimeStr, room.currentStage));

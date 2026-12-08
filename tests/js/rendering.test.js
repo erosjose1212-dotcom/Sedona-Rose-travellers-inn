@@ -55,7 +55,8 @@ test('X Order opens previous orders while Add On opens the new order panel', () 
     frame.removeAttribute = () => { frame.src = ''; };
     const listeners = {};
     let reloads = 0;
-    const window = { location: { origin: 'http://localhost', reload() { reloads++; } }, addEventListener(event, callback) { listeners[event] = callback; } };
+    const navigations = [];
+    const window = { location: { origin: 'http://localhost', assign(url) { navigations.push(url); }, reload() { reloads++; } }, addEventListener(event, callback) { listeners[event] = callback; } };
     const context = { document, window, encodeURIComponent };
     runInNewContext(source, context);
     context.openAddOnModal('7', '7');
@@ -80,6 +81,15 @@ test('X Order opens previous orders while Add On opens the new order panel', () 
     assert.equal(dialog.open, false);
     assert.equal(frame.src, '');
     assert.equal(reloads, 1);
+    context.openAddOnModal('7', '7');
+    listeners.message({ origin: window.location.origin, source: frame.contentWindow, data: { type: 'sedona:guest-addons-saved', folioId: 8 } });
+    assert.equal(navigations.length, 0);
+    listeners.message({ origin: 'http://untrusted.test', source: frame.contentWindow, data: { type: 'sedona:guest-addons-saved', folioId: 7 } });
+    assert.equal(navigations.length, 0);
+    listeners.message({ origin: window.location.origin, source: frame.contentWindow, data: { type: 'sedona:guest-addons-saved', folioId: 7 } });
+    assert.deepEqual(navigations, ['/checkout/7']);
+    assert.equal(dialog.open, false);
+    assert.equal(reloads, 1, 'Navigation must not race with a dashboard reload');
 });
 
 test('stock delivery preview adds units and admin recount mode replaces the total explicitly', () => {
@@ -121,6 +131,7 @@ test('alarm names stay literal text and snooze callbacks preserve their argument
     nodes.find(node => node.textContent === 'Snooze 5m').listeners.click();
     assert.deepEqual(calls, [['5', 5]]);
     assert.equal(nodes.find(node => node.textContent === 'Checkout').href, '/checkout/19');
+    assert.equal(nodes.find(node => node.textContent === '+ Xtend').href, '/folios/19/extend');
 });
 
 test('checkout alarms ring fifteen minutes before, at checkout, and fifteen minutes after, then reset on extension', () => {
@@ -586,4 +597,51 @@ test('explicit check-in save waits for payment drafts and keeps unsaved time out
     assert.equal(submitted, true, 'Time correction posts only after payment drafts finish');
     await context.saveSettlementDraftToServer();
     assert.equal(requests.length, 1, 'A stale draft cannot write after time correction begins');
+});
+
+
+test('open bill refreshes add-on rows and totals without reloading or saving payment drafts', async () => {
+    const blade = readFileSync(new URL('../../resources/views/checkout/process.blade.php', import.meta.url), 'utf8');
+    const source = blade.slice(blade.indexOf('let refreshingAddOnCharges ='), blade.indexOf('function onApplyDepositToggle('))
+        .replace(/@json\(\$addOnItems\)/g, '[]').replace(/\{\{[^]*?\}\}/g, '7');
+    const document = documentWith(['addOnChargeRows', 'inpAddOnsTotal', 'addOnRefreshStatus', 'inpCashTendered', 'inpGcashAmount', 'inpGcashRef']);
+    document.elements.inpCashTendered.value = '500';
+    document.elements.inpGcashAmount.value = '25';
+    document.elements.inpGcashRef.value = 'REF-KEEP';
+    let reply = {folio_id:7, total:50, items:[{name:'<img onerror=alert(1)>',qty:2,price:25,amount:50}]};
+    let calls = 0;
+    const context = {document, addOnsTotal:0, settlementSubmitting:false, initializingSettlement:false, updatingStayEstimate:false,
+        AbortSignal, fetch:async (url, options) => { calls++; assert.equal(options.cache, 'no-store'); assert.equal(options.method, undefined); return {ok:true,json:async()=>reply}; },
+        recalcGrossAndSettlement() { assert.equal(context.updatingStayEstimate,true); assert.equal(context.initializingSettlement,true); }};
+    runInNewContext(source, context);
+    await context.refreshAddOnCharges();
+    assert.equal(context.addOnsTotal,50);
+    assert.match(document.elements.inpAddOnsTotal.value,/50.00/);
+    assert.equal(document.elements.addOnChargeRows.children[0].children[0].textContent,reply.items[0].name);
+    assert.equal(document.elements.inpCashTendered.value,'500');
+    assert.equal(document.elements.inpGcashAmount.value,'25');
+    assert.equal(document.elements.inpGcashRef.value,'REF-KEEP');
+    assert.equal(context.initializingSettlement,false);
+    assert.equal(context.updatingStayEstimate,false);
+    context.fetch=async()=>({ok:true,json:async()=>({...reply,folio_id:8,total:999})});
+    await context.refreshAddOnCharges();
+    assert.equal(context.addOnsTotal,50, 'A different stay cannot replace this bill');
+    context.fetch=async()=>{ throw new Error('Offline'); };
+    await context.refreshAddOnCharges();
+    assert.equal(context.addOnsTotal,50);
+    assert.match(document.elements.addOnRefreshStatus.textContent,/retry/i);
+    reply={folio_id:7,total:0,items:[]};
+    context.fetch=async()=>({ok:true,json:async()=>reply});
+    await context.refreshAddOnCharges();
+    assert.equal(context.addOnsTotal,0);
+    assert.match(document.elements.addOnChargeRows.children[0].children[0].textContent,/No food/);
+    let blockedFetches=0;
+    context.fetch=async()=>{ blockedFetches++; throw new Error('Must not fetch while settling or hidden'); };
+    context.settlementSubmitting=true;
+    await context.refreshAddOnCharges();
+    context.settlementSubmitting=false;
+    document.hidden=true;
+    await context.refreshAddOnCharges();
+    assert.equal(blockedFetches,0);
+    assert.equal(calls,1);
 });

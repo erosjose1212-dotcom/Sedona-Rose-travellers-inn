@@ -19,6 +19,9 @@
         @if(session('success'))
             window.parent.postMessage({ type: 'sedona:guest-orders-updated' }, window.location.origin);
         @endif
+        @if(session('addon_saved_folio_id') === $folio->id)
+            window.parent.postMessage({ type: 'sedona:guest-addons-saved', folioId: @json($folio->id) }, window.location.origin);
+        @endif
         document.addEventListener('keydown', event => {
             if (event.key === 'Escape') {
                 window.parent.postMessage({ type: 'sedona:guest-orders-close' }, window.location.origin);

@@ -450,9 +450,11 @@
     }
 
     let guestOrdersChanged = false;
+    let guestOrdersFolioId = null;
     function openAddOnModal(folioId, roomNumber, showPrevious = false) {
         const url = {{ \Illuminate\Support\Js::from(route('folios.orders.index', ['folio' => '__FOLIO__'], false)) }};
         guestOrdersChanged = false;
+        guestOrdersFolioId = String(folioId);
         document.getElementById('guestOrdersDialogTitle').textContent = `${showPrevious ? 'X ORDER / PREVIOUS ORDERS' : 'ADD-ONS'} — Room ${roomNumber}`;
         document.getElementById('guestOrdersFullPageLink').href = url.replace('__FOLIO__', encodeURIComponent(folioId)) + (showPrevious ? '?show_previous=1' : '');
         document.getElementById('guestOrdersFrame').src = url.replace('__FOLIO__', encodeURIComponent(folioId)) + '?panel=1' + (showPrevious ? '&show_previous=1' : '');
@@ -460,6 +462,13 @@
     }
     window.addEventListener('message', event => {
         if (event.origin !== window.location.origin || event.source !== document.getElementById('guestOrdersFrame').contentWindow) {
+            return;
+        }
+        if (event.data?.type === 'sedona:guest-addons-saved' && String(event.data.folioId) === guestOrdersFolioId) {
+            const checkoutUrl = `/checkout/${encodeURIComponent(guestOrdersFolioId)}`;
+            guestOrdersChanged = false;
+            document.getElementById('guestOrdersDialog').close();
+            window.location.assign(checkoutUrl);
             return;
         }
         if (event.data?.type === 'sedona:guest-orders-updated') {
